@@ -39,7 +39,7 @@ def label(claim: Claim) -> str:
 
 def plain(text: str) -> str:
     """Show text literally instead of as Markdown."""
-    for char in "\\`*_[]<>#$|~:":
+    for char in "\\`*_[]<>#|~":
         text = text.replace(char, "\\" + char)
     return text
 
@@ -101,7 +101,7 @@ def render_opinion(result: ResearchResult, warnings: list[str] | None = None) ->
         parts.append("## The answer's links")
         texts = {c.id: c.text for c in result.claims}
         for link in opinion.links:
-            lines = [f"- **{LINK_LABELS[link.state]}:** {plain(link.url)} {plain(link.note)}".rstrip()]
+            lines = [f"- **{LINK_LABELS[link.state]}:** `{link.url}` {plain(link.note)}".rstrip()]
             lines += [f"    - {SHOWS[v]}: {plain(texts[k])}" for k, v in link.shows.items() if k in texts]
             parts.append("\n".join(lines))
     parts.append("## The answer, marked")

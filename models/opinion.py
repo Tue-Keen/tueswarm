@@ -58,6 +58,7 @@ class Opinion(BaseModel):
 
 class AnswerClaim(AgentOutput):
     sentence: int = Field(description="Number of the sentence it comes from")
+    subject: str = Field("", description='Full name of what it is about, such as "The Eiffel Tower", never "it"')
     text: str = Field(description="One statement that can be looked up, understandable without the answer")
     category: Category = Field("general", validate_default=True)
     importance: Literal["high", "medium", "low"] = "medium"

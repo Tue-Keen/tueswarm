@@ -5,11 +5,10 @@ from __future__ import annotations
 import streamlit as st
 
 from app.components import comparison, monitor, opinion, research_form, results
-from app.components.common import STATUS_TEXT, status_text, when
+from app.components.common import STATUS_TEXT, literal, status_text, when
 from app.components.login import allowed
 from database.repository import RunNotFound, RunSummary
 from models.research import RunStatus
-from reports.opinion import plain
 from services.research_service import NotConfigured, NotResumable, QueueFull, ResearchService, get_service
 
 
@@ -104,8 +103,8 @@ def _run_list(service: ResearchService, search: str) -> None:
 def _run_card(run: RunSummary) -> None:
     with st.container(border=True):
         text, action = st.columns([6, 1], vertical_alignment="center")
-        text.markdown(f"**{plain(run.topic)}**")
-        text.write("Second opinion on an answer" if run.second_opinion else plain(run.question))
+        text.markdown(f"**{literal(run.topic)}**")
+        text.write("Second opinion on an answer" if run.second_opinion else literal(run.question))
         score = f" · Quality {run.quality_score}/100" if run.quality_score is not None else ""
         text.caption(f"{status_text(run)} · {when(run.created_at)} · {run.depth}{score}")
         if action.button("Open", key=f"open-{run.id}", width="stretch"):
@@ -119,8 +118,8 @@ def _run_page(service: ResearchService, run_id: str) -> None:
     except RunNotFound:
         st.warning("This research no longer exists.")
         return
-    st.title("Second opinion" if run.second_opinion else plain(run.topic))
-    st.write(plain(run.topic if run.second_opinion else run.question))
+    st.title("Second opinion" if run.second_opinion else literal(run.topic))
+    st.write(literal(run.topic if run.second_opinion else run.question))
     if not run.status.finished:
         monitor.render_live(service, run_id)
         return

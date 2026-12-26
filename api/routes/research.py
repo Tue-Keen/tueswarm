@@ -40,14 +40,13 @@ class AnswerToCheck(BaseModel):
     answer: str = Field(min_length=20, max_length=15_000)
     question: str = Field("", max_length=2000, description="The question the answer was given to, if you have it")
     depth: Depth = Depth.STANDARD
-    max_sources: int = Field(12, ge=1, le=100)
 
 
 @router.post("/check", status_code=202)
 def check(body: AnswerToCheck, service: Service) -> Started:
     """Get a second opinion on an answer that an AI gave. Its report shows which statements hold up."""
     question = body.question.strip()
-    return Started(id=service.start(request_to_check(body.answer, question, body.depth, body.max_sources)))
+    return Started(id=service.start(request_to_check(body.answer, question, body.depth)))
 
 
 @router.get("/{run_id}/opinion")

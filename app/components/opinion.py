@@ -7,6 +7,7 @@ from collections.abc import Callable
 import streamlit as st
 from pydantic import ValidationError
 
+from app.components.common import literal
 from app.components.results import agent_work, delete_button, source_table, times
 from database.repository import RunSummary
 from models.claim import Claim
@@ -22,7 +23,6 @@ from reports.opinion import (
     claims_of,
     headline,
     label,
-    plain,
     unfit_links,
 )
 from services.research_service import NotConfigured, QueueFull, ResearchService
@@ -82,7 +82,7 @@ def render_form(service: ResearchService, go: Callable[..., None]) -> None:
         st.error("Paste the answer first.")
         return
     try:
-        run_id = service.start(request_to_check(answer, question.strip(), depth, settings.max_research_sources))
+        run_id = service.start(request_to_check(answer, question.strip(), depth))
     except ValidationError:
         st.error("The question is too short. Write at least 10 characters, or leave it empty.")
     except (NotConfigured, QueueFull) as error:
@@ -126,9 +126,9 @@ def _headline(service: ResearchService, run: RunSummary, result: ResearchResult)
     st.markdown(f"**{headline(result)}**")
     missing = [k for k in result.opinion.links if k.state == LinkState.MISSING]
     if missing:
-        st.error("These links do not exist:\n" + "\n".join(f"- {plain(k.url)}. {k.note}" for k in missing))
+        st.error("These links do not exist:\n" + "\n".join(f"- {literal(k.url)}. {k.note}" for k in missing))
     if unfit := unfit_links(result):
-        lines = [f"- {plain(k.url)}: {SHOWS[k.shows[c.id]].lower()}. \u201c{plain(c.text)}\u201d" for k, c in unfit]
+        lines = [f"- {literal(k.url)}: {SHOWS[k.shows[c.id]].lower()}. \u201c{literal(c.text)}\u201d" for k, c in unfit]
         st.warning("These links do not back up the statement beside them:\n" + "\n".join(lines))
     if result.opinion.left_out:
         st.info(f"{result.opinion.left_out} less important statements were left out. A deeper check covers more.")
@@ -160,7 +160,7 @@ def _marked(result: ResearchResult) -> None:
         if missing & set(sentence.links):
             marks += " :red-badge[:material/link_off: Link does not exist]"
         gap = "\n\n" if "\n" in sentence.lead else " "
-        shown = plain(readable(sentence.text)) or plain(" ".join(sentence.links))
+        shown = literal(readable(sentence.text)) or literal(" ".join(sentence.links))
         text += f"{gap}{shown}{marks}"
     with st.container(border=True):
         st.markdown(text)
@@ -172,13 +172,13 @@ def _statements(result: ResearchResult) -> None:
     sources = {s.id: s for s in result.sources}
     for claim in sorted(result.claims, key=lambda c: ORDER.index(label(c))):
         with st.container(border=True):
-            st.markdown(f"{_badge(claim)} {plain(claim.text)}")
+            st.markdown(f"{_badge(claim)} {literal(claim.text)}")
             st.caption(link_citations(claim.explanation, sources))
             for item in claim.evidence:
                 source = sources.get(item.source_id)
                 verb = "Supports" if item.stance == "supports" else "Contradicts"
                 where = "Linked in the answer" if source and not source.for_verification else "Found by tueswarm"
-                title = plain(source.title) if source else ""
+                title = literal(source.title) if source else ""
                 st.markdown(
                     f"**{verb}** \u00b7 {link_citations(f'[{item.source_id}]', sources)} {title} \u00b7 {where}"
                 )
@@ -192,9 +192,9 @@ def _links(result: ResearchResult) -> None:
     colours = {LinkState.READ: "green", LinkState.MISSING: "red", LinkState.UNREAD: "gray"}
     for link in result.opinion.links:
         with st.container(border=True):
-            st.markdown(f":{colours[link.state]}-badge[{LINK_LABELS[link.state]}] {plain(link.url)}")
+            st.markdown(f":{colours[link.state]}-badge[{LINK_LABELS[link.state]}] {literal(link.url)}")
             if link.note:
-                st.caption(plain(link.note))
+                st.caption(literal(link.note))
             for key, shows in link.shows.items():
                 mark = {Shows.ALL: "green", Shows.PART: "orange", Shows.DIFFERS: "red"}.get(shows, "gray")
-                st.markdown(f":{mark}-badge[{SHOWS[shows]}] {plain(texts.get(key, key))}")
+                st.markdown(f":{mark}-badge[{SHOWS[shows]}] {literal(texts.get(key, key))}")

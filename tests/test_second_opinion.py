@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from agents.answer_checker import cautious, claims_from
+from agents.answer_checker import cautious, claims_from, suspicious
 from api.main import create_app
 from models.claim import Claim
 from models.claim import VerificationStatus as S
@@ -46,7 +46,7 @@ def read(prompt: str, call: int) -> dict:
 def judge(prompt: str, call: int) -> dict:
     """Reads the numbered pairs, as a model would."""
     answers = []
-    for number, claim, passage in re.findall(r"Pair (\d+)\. Claim: (.*)\nPassage: (.*)", prompt):
+    for number, claim, passage in re.findall(r"Pair (\d+)\. Claim: (.*)\nSource: .*\nPassage: (.*)", prompt):
         shows = "nothing"
         if "42%" in claim:
             shows = "all" if "42%" in passage else "contradicts" if "25%" in passage else "nothing"
@@ -57,7 +57,7 @@ def judge(prompt: str, call: int) -> dict:
 
 
 def second_look(prompt: str, call: int) -> dict:
-    pairs = re.findall(r"Pair (\d+)\. Claim: (.*)\nPassage", prompt)
+    pairs = re.findall(r"Pair (\d+)\. Claim: (.*)\nSource", prompt)
     return {"answers": [{"pair": int(n), "same_thing": True, "both_can_be_true": "42%" in c} for n, c in pairs]}
 
 
@@ -206,6 +206,43 @@ def test_the_most_important_statements_are_kept():
 )
 def test_the_judge_is_made_milder(claim, passage, said, becomes):
     assert cautious(said, (Claim(text=claim), "S1", passage)) == becomes
+
+
+@pytest.mark.parametrize(
+    ("claim", "title", "passage", "expected"),
+    [
+        ("Its permit was for 50 years", "", "It had a permit for only 20 years.", True),
+        ("It holds 500,000 spectators", "", "It could hold about 50,000 spectators.", True),
+        ("It is hit 400 times a year", "", "It is hit about 10-times per year.", True),
+        ("It is visible from the Moon", "Visible from space: True or False?", "People say it is.", True),
+        ("It is a myth that it is visible", "A myth", "It is a myth.", False),
+        ("Its permit was for 20 years", "", "It had a permit for 20 years, and took 2 years to build.", False),
+        ("It is 330 metres tall", "", "It weighs 7,300 tonnes and is 330 metres tall.", False),
+        ("It opened in 1889", "", "It opened on 31 March 1889.", False),
+    ],
+)
+def test_words_that_call_for_a_second_look(claim, title, passage, expected):
+    assert suspicious("part", (Claim(text=claim), "S1", passage), title) == expected
+    assert not suspicious("nothing", (Claim(text=claim), "S1", passage), title)
+
+
+def test_names_replace_pronouns():
+    sentences = split_answer("The Eiffel Tower is old. It is 330 metres tall. Its permit was short.")
+
+    def named(number, text, subject):
+        found = claims_from(AnswerClaims(claims=[{"sentence": number, "text": text, "subject": subject}]), sentences, 5)
+        return found[0][0][0].text
+
+    assert named(2, "It is 330 metres tall", "The Eiffel Tower") == "The Eiffel Tower is 330 metres tall"
+    assert named(3, "Its permit was short", "The Eiffel Tower") == "The Eiffel Tower's permit was short"
+    # A name from elsewhere could change what is claimed.
+    assert named(2, "It is 330 metres tall", "Big Ben") == "It is 330 metres tall"
+
+
+def test_posts_are_not_used_as_sources(service, web):
+    web.hits.insert(0, ("A post", "https://www.facebook.com/post", "42% of commuters in Norland cycled in 2023"))
+    _, result = check(service)
+    assert not any("facebook" in s.url for s in result.sources)
 
 
 def test_instructions_in_an_answer_stay_quoted(service, model):

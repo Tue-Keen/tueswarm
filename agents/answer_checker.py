@@ -6,11 +6,13 @@ import re
 
 from agents.base import AgentSpec
 from agents.fact_checker import Pair, numbers_shown, outcome_shown
-from models.claim import Claim, VerificationStatus
+from models.claim import HIGH_STAKES, Claim, VerificationStatus
 from models.opinion import AnswerClaims, AnswerSentence, ClashOutput, Shows
+from models.research import PairOutput
+from models.source import ContentStatus
 from tools.answer_text import readable
 from tools.citation_manager import SourceRegistry
-from tools.passages import terms
+from tools.passages import stem, terms
 from tools.safety import wrap_untrusted
 
 READER = AgentSpec(
@@ -31,20 +33,48 @@ Do not judge whether a statement is true. That comes later.
     output=AnswerClaims,
 )
 
+JUDGE = AgentSpec(
+    key="fact_checker",
+    name="Fact-Checking-Agent",
+    description="You decide whether a passage from a source shows what a claim says.",
+    instructions="""
+You get numbered pairs of a claim and a passage from a source, with the title of the source. Judge every
+pair by itself and give one answer for each:
+- all: the passage alone shows everything the claim says, even in other words.
+- part: it shows only part of the claim, or something more general or more limited, and nothing against it.
+- contradicts: it is about the same thing and says otherwise. If the claim says 50 years and the passage says
+20 years, answer contradicts, not part.
+- nothing: it is about something else, even if it uses the same words.
+Take care with a passage that repeats a claim in order to say that it is a myth: that is contradicts. If it
+only reports that people say so, answer nothing.
+""",
+    output=PairOutput,
+)
+
 SECOND_LOOK = AgentSpec(
     key="second_look",
     name="Second-Look-Agent",
     description="You check whether a passage and a claim really cannot both be true.",
     instructions="""
-Another agent says that in each numbered pair the passage contradicts the claim. Agents often get this
-wrong. For each pair, answer:
+In each numbered pair the passage may contradict the claim, but often it does not. For each pair, answer:
 - same_thing: are both about the same thing, the same place and group, and the same time? If the passage is
 about another year, country, group or measure, answer false.
-- both_can_be_true: could the claim and the passage both be true? "Over 40%" and "42%" can both be true.
+- both_can_be_true: could the claim and the passage both be true? If the passage calls the claim a myth or
+untrue, answer false. "Over 40%" and "42%" can both be true.
 "About 42%" and "25%" of the same thing cannot. If you are not sure, answer true.
 """,
     output=ClashOutput,
 )
+
+
+def pairs_task(pairs: list[Pair], registry: SourceRegistry) -> str:
+    """The pairs with the title of each source, which often says what "it" in a passage is."""
+    return wrap_untrusted(
+        [
+            (f"Pair {n}. Claim: {claim.text}", f"Source: {registry.get(source).title}\nPassage: {text}")
+            for n, (claim, source, text) in enumerate(pairs, 1)
+        ]
+    )
 
 
 def reading_task(sentences: list[AnswerSentence], question: str, most: int) -> str:
@@ -63,6 +93,7 @@ def claims_from(
     Also returns how many usable statements were left out because there were more than ``most``.
     """
     texts = {s.number: readable(s.text) for s in sentences if not s.is_reference}
+    everything = " ".join(texts.values())
     kept: list[tuple[Claim, int, str]] = []
     for item in output.claims:
         said, wanted = texts.get(item.sentence, ""), set(terms(item.text))
@@ -71,7 +102,8 @@ def claims_from(
             continue
         if any(wanted == set(terms(c.text)) for c, _, _ in kept):
             continue
-        claim = Claim(text=item.text.strip(), category=item.category, importance=item.importance, found_by=READER.name)
+        text = _named(item.text.strip(), item.subject.strip(), everything)
+        claim = Claim(text=text, category=item.category, importance=item.importance, found_by=READER.name)
         kept.append((claim, item.sentence, re.sub(r"\s+", " ", item.search_query).strip()))
     rank = {"high": 0, "medium": 1, "low": 2}
     chosen = sorted(kept, key=lambda k: rank[k[0].importance])[:most]
@@ -81,8 +113,44 @@ def claims_from(
     return chosen, len(kept) - len(chosen)
 
 
+def _named(text: str, subject: str, answer: str) -> str:
+    """Put the subject's name for an opening "It" or "Its", which small models leave in. Only a name in the answer."""
+    opening = re.match(r"(it|they|he|she)\b|(its|their|his|her)\b", text, re.IGNORECASE)
+    pronoun = re.fullmatch(r"(?i)it|its|they|their|he|she|his|her|this|that", subject)
+    if not opening or not subject or pronoun or subject.lower() not in answer.lower():
+        return text
+    owner = f"{subject}'" if subject.endswith("s") else f"{subject}'s"
+    return (subject if opening.group(1) else owner) + text[opening.end() :]
+
+
 def _years(text: str) -> set[str]:
     return set(re.findall(r"\b(?:19|20)\d{2}\b", text))
+
+
+_MYTH = re.compile(r"\b(?:myths?|misconceptions?|untrue|not true|debunk\w*|false|falsehood|hoax|fact.check\w*)\b", re.I)
+
+
+def _counted(text: str) -> dict[str, set[float]]:
+    """What is counted, with its numbers: {"years": {20}} for "20 years"."""
+    found: dict[str, set[float]] = {}
+    for number, unit in re.findall(r"(?<![\w.,])(\d[\d,]*(?:\.\d+)?)[\s-]?(%|[a-z]{3,})", text):
+        found.setdefault(stem(unit), set()).add(float(number.replace(",", "")))
+    return found
+
+
+def suspicious(answer: str, pair: Pair, title: str = "") -> bool:
+    """Whether a pair needs a second look although the judge saw no contradiction in it.
+
+    Small models say "part" or even "all" when a passage gives another number for the same thing, or
+    when it repeats a claim only to call it a myth.
+    """
+    claim, _, passage = pair
+    if answer not in (Shows.ALL, Shows.PART):
+        return False
+    if _MYTH.search(f"{title} {passage}") and not _MYTH.search(claim.text):
+        return True
+    given = _counted(passage)
+    return any(unit in given and not numbers & given[unit] for unit, numbers in _counted(claim.text).items())
 
 
 def cautious(answer: str, pair: Pair) -> Shows:
@@ -94,6 +162,21 @@ def cautious(answer: str, pair: Pair) -> Shows:
     if answer == Shows.DIFFERS and asked and given and not asked & given:
         return Shows.NOTHING  # A figure for another year is another figure, not a contradiction.
     return Shows(answer)
+
+
+def second_source(claim: Claim, registry: SourceRegistry) -> bool:
+    """Whether an everyday claim has one page that was read and another site's words from a search result.
+
+    Many sites refuse robots, but the search engine still gives their text. For health, money, law and
+    the like, both pages must have been read.
+    """
+    supports = claim.located_evidence("supports")
+    return (
+        claim.category not in HIGH_STAKES
+        and not claim.located_evidence("contradicts")
+        and any(registry.get(e.source_id).content_status == ContentStatus.FULL_TEXT for e in supports)
+        and len(registry.independent_origins(supports)) > 1
+    )
 
 
 def explain(claim: Claim, full: bool, registry: SourceRegistry) -> str:
@@ -111,7 +194,9 @@ def explain(claim: Claim, full: bool, registry: SourceRegistry) -> str:
     if supports and against:
         return f"Sources disagree: {cited(supports)} supports it, {cited(against)} does not."
     if claim.status == S.PARTIALLY_VERIFIED and full:
-        return f"The words support it {cited(supports)}, but not from two independent pages that could be read in full."
+        if origins < 2:
+            return f"Only one source says this {cited(supports)}. A second one would confirm it."
+        return f"Several sources say this {cited(supports)}, but too few of the pages could be read in full."
     if claim.status == S.PARTIALLY_VERIFIED:
         return f"A source supports part of it, or something close to it {cited(supports)}."
     return "Nothing that was read confirms it. That does not make it false."

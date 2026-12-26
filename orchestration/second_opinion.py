@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 
 from agents import answer_checker, fact_checker
-from agents.answer_checker import cautious
+from agents.answer_checker import cautious, suspicious
 from agents.base import AgentReplyError
 from agents.fact_checker import Pair
 from config.settings import Settings
@@ -27,6 +27,11 @@ log = logging.getLogger("tueswarm.opinion")
 
 STATEMENTS = {Depth.QUICK: 5, Depth.STANDARD: 10, Depth.DEEP: 20}
 MOST_LINKS = 20
+# Posts repeat what is said elsewhere, often wrongly, and these sites do not let software read them.
+SOCIAL_SITES = frozenset(
+    "facebook.com instagram.com pinterest.com quora.com reddit.com threads.net tiktok.com twitter.com x.com "
+    "youtube.com".split()
+)
 NEW_SOURCES_PER_CLAIM = 3
 PAIRS_PER_CALL = 10
 _RANK = [Shows.NOTHING, Shows.PART, Shows.ALL, Shows.DIFFERS]
@@ -63,15 +68,15 @@ class SecondOpinionWorkflow:
         if self.result.opinion is None:
             self.result.opinion = Opinion(sentences=split_answer(request.answer))
         self.opinion = self.result.opinion
-        # The answer's own links come on top of the sources that may be searched for.
+        # Agents read only short passages here, so sources cost little. Research has its own, lower limit.
         links = list(dict.fromkeys(u for s in self.opinion.sentences for u in s.links))
-        self.registry = SourceRegistry(
-            min(len(links), MOST_LINKS) + min(request.max_sources, self.settings.max_research_sources)
-        )
+        statements = min(STATEMENTS[request.depth], self.settings.max_claims)
+        self.registry = SourceRegistry(min(len(links), MOST_LINKS) + NEW_SOURCES_PER_CLAIM * statements)
         self.registry.restore(self.result.sources)
         self.collector = self.collector_factory(self.registry, request, self.state, self.guard)
         self.collector.queries = list(self.result.queries)
         self.collector.topic = ""
+        self.collector.skipped_sites = SOCIAL_SITES
         self.state.sources(len(self.registry))
 
         for step, work in (
@@ -131,27 +136,20 @@ class SecondOpinionWorkflow:
             return
         self.state.stage(Stage.GATHERING)
         queries = getattr(self, "_queries", {})
-        room = self.registry.limit - len(self.registry)
-        for index, claim in enumerate(self.result.claims):
-            left = len(self.result.claims) - index
-            # What one statement does not use is left for the next ones.
-            share = min(NEW_SOURCES_PER_CLAIM, max(1, room // left))
+        for claim in self.result.claims:
             self.collector.question = claim.text
             scholarly = claim.category in (ClaimCategory.SCIENTIFIC, ClaimCategory.HEALTH)
             query = queries.get(claim.id) or " ".join(search_terms(claim.text)[:8])
-            new = self.collector.collect(
+            self.collector.collect(
                 [Subtask(agent="data" if scholarly else "primary", question=claim.text, search_queries=[query])],
                 1,
                 5,
-                limit=len(self.registry) + share,
+                limit=len(self.registry) + NEW_SOURCES_PER_CLAIM,
                 verification=True,
             )
-            room -= len(new)
             self.result.sources = self.registry.all()
             self.result.queries = list(self.collector.queries)
             self._save()
-            if room <= 0:
-                break
         if not any(s.for_verification for s in self.registry.all()):
             self.state.warn(
                 "No other source was found for any statement, so only the answer's own links could be used."
@@ -181,37 +179,46 @@ class SecondOpinionWorkflow:
         self.state.stage(Stage.VERIFYING)
         pairs = self._pairs()
         answers: dict[int, Shows] = {}
+        doubtful: set[int] = set()
         for start in range(0, len(pairs), PAIRS_PER_CALL):
             batch = pairs[start : start + PAIRS_PER_CALL]
             try:
-                output = self.manager.run_one(fact_checker.PAIR_JUDGE, fact_checker.pairs_task(batch))
+                output = self.manager.run_one(answer_checker.JUDGE, answer_checker.pairs_task(batch, self.registry))
             except AgentReplyError as error:
                 self.state.warn(f"Some passages were not compared with the answer: {error}")
                 continue
             for item in output.answers:
                 if 0 < item.pair <= len(batch):
-                    answers[start + item.pair - 1] = cautious(item.shows, batch[item.pair - 1])
-        self._look_again(pairs, answers)
+                    pair = batch[item.pair - 1]
+                    answers[start + item.pair - 1] = cautious(item.shows, pair)
+                    if suspicious(item.shows, pair, self.registry.get(pair[1]).title):
+                        doubtful.add(start + item.pair - 1)
+        self._look_again(pairs, answers, doubtful)
         self._note_links(pairs, answers)
         for claim in claims:
             mine = {n for n, (c, _, _) in enumerate(pairs) if c is claim}
             self._decide(claim, [(pairs[n], answers[n]) for n in sorted(mine & answers.keys())], bool(mine))
         self.state.claims(claims, sum(c.checked for c in claims))
 
-    def _look_again(self, pairs: list[Pair], answers: dict[int, Shows]) -> None:
-        """Ask once more about every contradiction, because a wrong accusation is worse than a missed one."""
-        numbers = [n for n, shows in sorted(answers.items()) if shows == Shows.DIFFERS]
+    def _look_again(self, pairs: list[Pair], answers: dict[int, Shows], doubtful: set[int]) -> None:
+        """Ask once more about every contradiction, because a wrong accusation is worse than a missed one.
+
+        ``doubtful`` pairs, where the words hint at a contradiction that the judge did not see, are asked too.
+        """
+        numbers = [n for n, shows in sorted(answers.items()) if shows == Shows.DIFFERS or n in doubtful]
         for start in range(0, len(numbers), PAIRS_PER_CALL):
             batch = numbers[start : start + PAIRS_PER_CALL]
             sure: set[int] = set()
             try:
-                task = fact_checker.pairs_task([pairs[n] for n in batch])
+                task = answer_checker.pairs_task([pairs[n] for n in batch], self.registry)
                 output = self.manager.run_one(answer_checker.SECOND_LOOK, task)
                 sure = {a.pair for a in output.answers if a.same_thing and not a.both_can_be_true}
             except AgentReplyError as error:
                 self.state.warn(f"Some contradictions could not be confirmed, so they are not shown: {error}")
             for place, number in enumerate(batch, 1):
-                if place not in sure:
+                if place in sure:
+                    answers[number] = Shows.DIFFERS
+                elif answers[number] == Shows.DIFFERS:
                     answers[number] = Shows.NOTHING
 
     def _note_links(self, pairs: list[Pair], answers: dict[int, Shows]) -> None:
@@ -230,21 +237,25 @@ class SecondOpinionWorkflow:
             return
         shown = {shows for _, shows in judged}
         full = Shows.ALL in shown
+        S = VerificationStatus
+        status = S.UNVERIFIED
+        if full:
+            status = S.VERIFIED
+        elif Shows.DIFFERS in shown:
+            status = S.CONTRADICTED
+        elif Shows.PART in shown:
+            status = S.PARTIALLY_VERIFIED
         # Passages that show only part of it would otherwise count as further sources for all of it.
         support = Shows.ALL if full else Shows.PART
         evidence = [
             Evidence(source_id=source, quote=text, stance="contradicts" if shows == Shows.DIFFERS else "supports")
             for (_, source, text), shows in judged
-            if shows in (support, Shows.DIFFERS)
+            if shows == Shows.DIFFERS or (shows == support and status != S.CONTRADICTED)
         ]
-        S = VerificationStatus
-        status = S.UNVERIFIED
-        if full or Shows.PART in shown:
-            status = S.VERIFIED if full else S.PARTIALLY_VERIFIED
-        elif Shows.DIFFERS in shown:
-            status = S.CONTRADICTED
         verdict = Verdict(claim_id=claim.id, status=status, explanation="", evidence=evidence)
         fact_checker.adjudicate(claim, verdict, self.registry)
+        if full and answer_checker.second_source(claim, self.registry):
+            claim.status = S.VERIFIED
         claim.explanation = answer_checker.explain(claim, full, self.registry)
 
     def _save(self) -> None:

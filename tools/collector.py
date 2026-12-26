@@ -16,7 +16,7 @@ from models.opinion import LinkState
 from models.research import Subtask
 from models.source import ContentStatus, Source, SourceType
 from tools.academic_search import AcademicSearch
-from tools.citation_manager import SourceRegistry
+from tools.citation_manager import SourceRegistry, site_of
 from tools.http_client import FetchError
 from tools.passages import relevant_excerpt, stem
 from tools.safety import wrap_untrusted
@@ -52,6 +52,7 @@ class Collector:
         self.should_stop = should_stop
         self.topic = topic
         self.queries: list[str] = []
+        self.skipped_sites: frozenset[str] = frozenset()
         self._web_refused = False
 
     def collect(
@@ -84,6 +85,7 @@ class Collector:
         candidates: list[SearchHit | Source] = []
         for rank in range(max(map(len, batches), default=0)):
             candidates.extend(batch[rank] for batch in batches if rank < len(batch))
+        candidates = [c for c in candidates if site_of(c.url) not in self.skipped_sites]
         candidates.sort(key=lambda item: (self._preference(item), -self._relevance(item)))
 
         new: list[Source] = []

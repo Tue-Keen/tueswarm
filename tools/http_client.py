@@ -33,7 +33,8 @@ LONGEST_PAUSE_SECONDS = 86_400.0
 PAGES_PER_SITE = 6
 # "api" or "page", and the host.
 Key = tuple[str, str | None]
-USER_AGENT = "tueswarm/1.0 (research assistant; respects robots.txt)"
+# Wikimedia, among others, refuses robots that do not say where their maker can be reached.
+USER_AGENT = "tueswarm/1.0 (+https://github.com/Tue-Keen/tueswarm; research assistant, respects robots.txt)"
 
 
 class FetchError(RuntimeError):

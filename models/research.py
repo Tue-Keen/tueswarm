@@ -56,15 +56,11 @@ class ResearchRequest(BaseModel):
     answer: str = Field("", max_length=15_000)
 
 
-def request_to_check(
-    answer: str, question: str = "", depth: Depth = Depth.STANDARD, max_sources: int = 12
-) -> ResearchRequest:
+def request_to_check(answer: str, question: str = "", depth: Depth = Depth.STANDARD) -> ResearchRequest:
     """A request for a second opinion on an answer, optionally with the question it was given to."""
     words = " ".join((question or answer).split())
     topic = words if len(words) <= 90 else f"{words[:90].rsplit(' ', 1)[0]}\u2026"
-    return ResearchRequest(
-        topic=topic.ljust(3, "."), question=question or NO_QUESTION, answer=answer, depth=depth, max_sources=max_sources
-    )
+    return ResearchRequest(topic=topic.ljust(3, "."), question=question or NO_QUESTION, answer=answer, depth=depth)
 
 
 class RunStatus(StrEnum):

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from database.repository import RunSummary
 from models.claim import VerificationStatus
 from models.research import AgentState, RunStatus, Stage
+from reports.opinion import plain
 
 STATUS_TEXT = {
     RunStatus.QUEUED: "Queued",
@@ -41,6 +42,11 @@ CLAIM_COLOUR = {
     VerificationStatus.UNVERIFIED: "gray",
     VerificationStatus.OUTDATED: "violet",
 }
+
+
+def literal(text: str) -> str:
+    """Show text as it is: not as Markdown, and not as Streamlit's own :colour[...] or $formula$."""
+    return plain(text).replace("$", "\\$").replace(":", "\\:")
 
 
 def status_badge(status: VerificationStatus) -> str:
