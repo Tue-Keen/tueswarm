@@ -29,8 +29,8 @@ STATEMENTS = {Depth.QUICK: 5, Depth.STANDARD: 10, Depth.DEEP: 20}
 MOST_LINKS = 20
 # Posts repeat what is said elsewhere, often wrongly, and these sites do not let software read them.
 SOCIAL_SITES = frozenset(
-    "facebook.com instagram.com pinterest.com quora.com reddit.com threads.net tiktok.com twitter.com x.com "
-    "youtube.com".split()
+    "facebook.com instagram.com linkedin.com pinterest.com quora.com reddit.com threads.net threads.com tiktok.com "
+    "twitter.com x.com youtube.com".split()
 )
 NEW_SOURCES_PER_CLAIM = 3
 PAIRS_PER_CALL = 10
@@ -191,7 +191,7 @@ class SecondOpinionWorkflow:
                 if 0 < item.pair <= len(batch):
                     pair = batch[item.pair - 1]
                     answers[start + item.pair - 1] = cautious(item.shows, pair)
-                    if suspicious(item.shows, pair, self.registry.get(pair[1]).title):
+                    if suspicious(item.shows, pair, self._title(pair)):
                         doubtful.add(start + item.pair - 1)
         self._look_again(pairs, answers, doubtful)
         self._note_links(pairs, answers)
@@ -199,6 +199,9 @@ class SecondOpinionWorkflow:
             mine = {n for n, (c, _, _) in enumerate(pairs) if c is claim}
             self._decide(claim, [(pairs[n], answers[n]) for n in sorted(mine & answers.keys())], bool(mine))
         self.state.claims(claims, sum(c.checked for c in claims))
+
+    def _title(self, pair: Pair) -> str:
+        return self.registry.get(pair[1]).title
 
     def _look_again(self, pairs: list[Pair], answers: dict[int, Shows], doubtful: set[int]) -> None:
         """Ask once more about every contradiction, because a wrong accusation is worse than a missed one.
@@ -216,9 +219,10 @@ class SecondOpinionWorkflow:
             except AgentReplyError as error:
                 self.state.warn(f"Some contradictions could not be confirmed, so they are not shown: {error}")
             for place, number in enumerate(batch, 1):
-                if place in sure:
+                pair = pairs[number]
+                if place in sure and not answer_checker.repeats(pair):
                     answers[number] = Shows.DIFFERS
-                elif answers[number] == Shows.DIFFERS:
+                elif answers[number] == Shows.DIFFERS or answer_checker.denies(pair, self._title(pair)):
                     answers[number] = Shows.NOTHING
 
     def _note_links(self, pairs: list[Pair], answers: dict[int, Shows]) -> None:

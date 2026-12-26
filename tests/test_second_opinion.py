@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from agents.answer_checker import cautious, claims_from, suspicious
+from agents.answer_checker import cautious, claims_from, repeats, suspicious
 from api.main import create_app
 from models.claim import Claim
 from models.claim import VerificationStatus as S
@@ -126,6 +126,16 @@ def test_a_contradiction_needs_a_second_look(service, model):
     assert S.CONTRADICTED not in {c.status for c in result.claims}
 
 
+def test_a_denial_is_no_support(service, model, world):
+    """The judge reads "cannot" as support, and the second look is unsure. Neither is shown."""
+    denial = "It is a myth that 42% of commuters in Norland cycled to work in 2023."
+    world.pages = {url: page.replace(fakes.OFFICIAL_QUOTE, denial) for url, page in world.pages.items()}
+    model.replies["Fact Checking Agent"] = lambda p, n: {"answers": [{"pair": i, "shows": "all"} for i in range(1, 11)]}
+    model.replies["Second Look Agent"] = lambda p, n: {"answers": []}
+    _, result = check(service)
+    assert not any("myth" in e.quote for c in result.claims for e in c.evidence)
+
+
 def test_a_failed_second_look_accuses_nobody(service, model):
     model.replies["Second Look Agent"] = lambda p, n: "no idea"
     run, result = check(service)
@@ -215,6 +225,9 @@ def test_the_judge_is_made_milder(claim, passage, said, becomes):
         ("It holds 500,000 spectators", "", "It could hold about 50,000 spectators.", True),
         ("It is hit 400 times a year", "", "It is hit about 10-times per year.", True),
         ("It is visible from the Moon", "Visible from space: True or False?", "People say it is.", True),
+        ("The Wall is visible from the Moon", "", "The Wall cannot be seen from the Moon. It is long.", True),
+        ("The Wall is not visible from the Moon", "", "The Wall cannot be seen from the Moon.", False),
+        ("The Wall is long", "", "The Wall is long. It was not built in a day.", False),
         ("It is a myth that it is visible", "A myth", "It is a myth.", False),
         ("Its permit was for 20 years", "", "It had a permit for 20 years, and took 2 years to build.", False),
         ("It is 330 metres tall", "", "It weighs 7,300 tonnes and is 330 metres tall.", False),
@@ -224,6 +237,13 @@ def test_the_judge_is_made_milder(claim, passage, said, becomes):
 def test_words_that_call_for_a_second_look(claim, title, passage, expected):
     assert suspicious("part", (Claim(text=claim), "S1", passage), title) == expected
     assert not suspicious("nothing", (Claim(text=claim), "S1", passage), title)
+
+
+def test_a_repeated_claim_does_not_contradict_itself():
+    claim = Claim(text="Goldfish have a memory of only three seconds")
+    assert repeats((claim, "S1", "\u201cGoldfish have a memory span of only three seconds.\u201d"))
+    assert not repeats((claim, "S1", "It is untrue that goldfish have a memory of only three seconds."))
+    assert not repeats((claim, "S1", "Goldfish have a memory of at least three months."))
 
 
 def test_names_replace_pronouns():
@@ -237,6 +257,11 @@ def test_names_replace_pronouns():
     assert named(3, "Its permit was short", "The Eiffel Tower") == "The Eiffel Tower's permit was short"
     # A name from elsewhere could change what is claimed.
     assert named(2, "It is 330 metres tall", "Big Ben") == "It is 330 metres tall"
+
+
+def test_the_title_of_a_check_is_plain():
+    assert request_to_check(ANSWER).topic.startswith("Cycling in Norland In 2023, 42% of commuters")
+    assert request_to_check("https://a.example/only-a-link").topic == "..."
 
 
 def test_posts_are_not_used_as_sources(service, web):

@@ -12,7 +12,7 @@ from models.research import PairOutput
 from models.source import ContentStatus
 from tools.answer_text import readable
 from tools.citation_manager import SourceRegistry
-from tools.passages import stem, terms
+from tools.passages import sentences, stem, terms
 from tools.safety import wrap_untrusted
 
 READER = AgentSpec(
@@ -77,8 +77,8 @@ def pairs_task(pairs: list[Pair], registry: SourceRegistry) -> str:
     )
 
 
-def reading_task(sentences: list[AnswerSentence], question: str, most: int) -> str:
-    lines = "\n".join(f"{s.number}. {readable(s.text)}" for s in sentences if not s.is_reference)
+def reading_task(parts: list[AnswerSentence], question: str, most: int) -> str:
+    lines = "\n".join(f"{s.number}. {readable(s.text)}" for s in parts if not s.is_reference)
     asked = f"The question that was asked: {question}\n\n" if question else ""
     return f"{asked}Give at most {most} statements, the most important first.\n\n" + wrap_untrusted(
         [("The answer, one numbered sentence per line", lines)]
@@ -86,13 +86,13 @@ def reading_task(sentences: list[AnswerSentence], question: str, most: int) -> s
 
 
 def claims_from(
-    output: AnswerClaims, sentences: list[AnswerSentence], most: int
+    output: AnswerClaims, parts: list[AnswerSentence], most: int
 ) -> tuple[list[tuple[Claim, int, str]], int]:
     """(claim, sentence number, search query) for the statements that are really in the answer.
 
     Also returns how many usable statements were left out because there were more than ``most``.
     """
-    texts = {s.number: readable(s.text) for s in sentences if not s.is_reference}
+    texts = {s.number: readable(s.text) for s in parts if not s.is_reference}
     everything = " ".join(texts.values())
     kept: list[tuple[Claim, int, str]] = []
     for item in output.claims:
@@ -138,16 +138,35 @@ def _counted(text: str) -> dict[str, set[float]]:
     return found
 
 
+_NOT = re.compile(r"\b(?:not|never|cannot|no longer|neither|nor|without)\b|n[\u2019']t\b", re.IGNORECASE)
+
+
+def denies(pair: Pair, title: str = "") -> bool:
+    """Whether a passage calls something a myth, or says "not" where it speaks of the claim and the claim does not."""
+    claim, _, passage = pair
+    if _MYTH.search(f"{title} {passage}") and not _MYTH.search(claim.text):
+        return True
+    wanted = set(terms(claim.text))
+    closest = max(sentences(passage), key=lambda s: len(wanted & set(terms(s))))
+    return bool(_NOT.search(closest)) and not _NOT.search(claim.text)
+
+
+def repeats(pair: Pair) -> bool:
+    """Whether a passage only says what the claim says. Under a title that calls it a myth, it is still no proof."""
+    claim, _, passage = pair
+    return set(terms(claim.text)) <= set(terms(passage)) and not denies(pair)
+
+
 def suspicious(answer: str, pair: Pair, title: str = "") -> bool:
     """Whether a pair needs a second look although the judge saw no contradiction in it.
 
     Small models say "part" or even "all" when a passage gives another number for the same thing, or
-    when it repeats a claim only to call it a myth.
+    when it repeats a claim only to deny it.
     """
     claim, _, passage = pair
     if answer not in (Shows.ALL, Shows.PART):
         return False
-    if _MYTH.search(f"{title} {passage}") and not _MYTH.search(claim.text):
+    if denies(pair, title):
         return True
     given = _counted(passage)
     return any(unit in given and not numbers & given[unit] for unit, numbers in _counted(claim.text).items())

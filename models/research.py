@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -58,7 +59,9 @@ class ResearchRequest(BaseModel):
 
 def request_to_check(answer: str, question: str = "", depth: Depth = Depth.STANDARD) -> ResearchRequest:
     """A request for a second opinion on an answer, optionally with the question it was given to."""
-    words = " ".join((question or answer).split())
+    # Shown as the title of the run, so without Markdown marks and addresses.
+    plain = re.sub(r"\]\([^)]*\)|https?://\S+|(?m:^\s*(?:#+|[-*>]|\d+\.)\s)|[*`\[]", "", question or answer)
+    words = " ".join(plain.split())
     topic = words if len(words) <= 90 else f"{words[:90].rsplit(' ', 1)[0]}\u2026"
     return ResearchRequest(topic=topic.ljust(3, "."), question=question or NO_QUESTION, answer=answer, depth=depth)
 
