@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import streamlit as st
 
-from app.components import comparison, monitor, research_form, results
+from app.components import comparison, monitor, opinion, research_form, results
 from app.components.common import STATUS_TEXT, status_text, when
 from app.components.login import allowed
 from database.repository import RunNotFound, RunSummary
 from models.research import RunStatus
+from reports.opinion import plain
 from services.research_service import NotConfigured, NotResumable, QueueFull, ResearchService, get_service
 
 
@@ -34,10 +35,13 @@ def render() -> None:
     # In the page rather than the sidebar, which stays open over the page on a phone.
     with st.container(horizontal=True):
         st.button("New research", icon=":material/add:", type="primary", on_click=go, args=("new",))
+        st.button("Check an answer", icon=":material/fact_check:", on_click=go, args=("check",))
         st.button("All research", icon=":material/history:", on_click=go, args=("home",))
         st.button("Compare runs", icon=":material/compare_arrows:", on_click=go, args=("compare",))
     if view == "new":
         research_form.render(service, go)
+    elif view == "check":
+        opinion.render_form(service, go)
     elif view == "compare":
         comparison.render(service)
     elif view == "run" and run_id:
@@ -70,7 +74,8 @@ def _home(service: ResearchService) -> None:
     st.title("tueswarm")
     st.write(
         "A team of AI agents plans the research, reads sources, checks each claim against them, "
-        "and writes a cited report."
+        "and writes a cited report. Or paste an answer from any AI under **Check an answer** to see which "
+        "parts of it hold up."
     )
     if not service.repository.list_runs(1):
         st.info("No research yet. Choose **New research** to start.")
@@ -99,20 +104,13 @@ def _run_list(service: ResearchService, search: str) -> None:
 def _run_card(run: RunSummary) -> None:
     with st.container(border=True):
         text, action = st.columns([6, 1], vertical_alignment="center")
-        text.markdown(f"**{_plain(run.topic)}**")
-        text.write(_plain(run.question))
+        text.markdown(f"**{plain(run.topic)}**")
+        text.write("Second opinion on an answer" if run.second_opinion else plain(run.question))
         score = f" · Quality {run.quality_score}/100" if run.quality_score is not None else ""
         text.caption(f"{status_text(run)} · {when(run.created_at)} · {run.depth}{score}")
         if action.button("Open", key=f"open-{run.id}", width="stretch"):
             go("run", run.id)
             st.rerun(scope="app")
-
-
-def _plain(text: str) -> str:
-    """Show user text literally instead of as Markdown."""
-    for char in "\\`*_[]<>#$|~:":
-        text = text.replace(char, "\\" + char)
-    return text
 
 
 def _run_page(service: ResearchService, run_id: str) -> None:
@@ -121,8 +119,8 @@ def _run_page(service: ResearchService, run_id: str) -> None:
     except RunNotFound:
         st.warning("This research no longer exists.")
         return
-    st.title(_plain(run.topic))
-    st.write(_plain(run.question))
+    st.title("Second opinion" if run.second_opinion else plain(run.topic))
+    st.write(plain(run.topic if run.second_opinion else run.question))
     if not run.status.finished:
         monitor.render_live(service, run_id)
         return
@@ -130,7 +128,7 @@ def _run_page(service: ResearchService, run_id: str) -> None:
     if run.progress.error:
         st.error(run.progress.error)
     _next_steps(service, run)
-    results.render(service, run, go)
+    (opinion if run.second_opinion else results).render(service, run, go)
 
 
 def _next_steps(service: ResearchService, run: RunSummary) -> None:
@@ -145,6 +143,7 @@ def _next_steps(service: ResearchService, run: RunSummary) -> None:
                 else:
                     st.rerun()
         if st.button("Run again", icon=":material/replay:", help="Opens the form with the same question and settings."):
-            research_form.prefill(service.repository.load_result(run.id).request)
-            go("new")
+            request = service.repository.load_result(run.id).request
+            (opinion if request.answer else research_form).prefill(request)
+            go("check" if request.answer else "new")
             st.rerun()

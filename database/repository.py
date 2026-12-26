@@ -29,6 +29,8 @@ class RunSummary(BaseModel):
     topic: str
     question: str
     depth: str
+    # Whether this run checks a pasted answer instead of researching a question.
+    second_opinion: bool = False
     status: RunStatus
     created_at: datetime
     finished_at: datetime | None
@@ -237,6 +239,7 @@ def _summary(row: RunRow) -> RunSummary:
         topic=row.topic,
         question=row.request["question"],
         depth=row.request["depth"],
+        second_opinion=bool(row.request.get("answer")),
         status=RunStatus(row.status),
         created_at=row.created_at,
         finished_at=row.finished_at,

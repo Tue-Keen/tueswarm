@@ -6,6 +6,7 @@ import streamlit as st
 
 from agents import (
     academic_researcher,
+    answer_checker,
     coordinator,
     critical_analyst,
     data_analyst,
@@ -32,6 +33,7 @@ TEAM = [
         quality_reviewer.SPEC,
     )
 ]
+CHECKERS = [answer_checker.READER.name, fact_checker.PAIR_JUDGE.name, answer_checker.SECOND_LOOK.name]
 
 
 @st.fragment(run_every=2)
@@ -66,13 +68,14 @@ def render_live(service: ResearchService, run_id: str) -> None:
     cells = st.columns(4)
     cells[0].metric("Sources found", progress.sources_found)
     cells[1].metric("Claims checked", f"{progress.claims_checked} of {progress.claims_total}")
-    cells[2].metric("Claims verified", progress.claims_verified)
+    cells[2].metric("Confirmed" if run.second_opinion else "Claims verified", progress.claims_verified)
     cost = f" · ${progress.cost_usd:.3f}" if progress.cost_usd else ""
     cells[3].metric("Model calls started", progress.llm_calls, help=f"{progress.tokens_used:,} tokens{cost}")
 
     st.markdown("**Agents**")
-    for row in range(0, len(TEAM), 4):
-        for cell, name in zip(st.columns(4), TEAM[row : row + 4], strict=False):
+    team = CHECKERS if run.second_opinion else TEAM
+    for row in range(0, len(team), 4):
+        for cell, name in zip(st.columns(4), team[row : row + 4], strict=False):
             with cell.container(border=True):
                 st.markdown(f"**{name.replace('-', ' ')}**")
                 st.markdown(AGENT_TEXT[progress.agents.get(name, AgentState.IDLE)])

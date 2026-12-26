@@ -22,6 +22,7 @@ from models.report import ReportVersion, ResearchResult
 from models.research import ResearchRequest, RunProgress, RunStatus, Stage
 from orchestration.agent_manager import AgentManager, LLMFactory, build_llm
 from orchestration.research_workflow import CollectorFactory, ResearchFailed, ResearchWorkflow
+from orchestration.second_opinion import SecondOpinionWorkflow
 from orchestration.state_manager import RunCancelled, RunGuard, RunStopped, StateManager
 from reports.pdf import markdown_to_pdf
 from tools.academic_search import AcademicSearch
@@ -233,7 +234,8 @@ class ResearchService:
                 llm_factory=self.llm_factory,
                 on_output=lambda agent, output: repo.save_agent_output(run_id, agent, state.progress.stage, output),
             )
-            workflow = ResearchWorkflow(
+            kind = SecondOpinionWorkflow if request.answer else ResearchWorkflow
+            workflow = kind(
                 self.settings,
                 manager,
                 state,
@@ -327,6 +329,12 @@ class ResearchService:
         if kind == "json":
             data = self.repository.load_result(run_id).model_dump_json(indent=2)
             return data.encode(), "application/json"
+        saved = self.repository.load_result(run_id)
+        if saved.opinion and saved.opinion.markdown:
+            text = saved.opinion.markdown
+            if kind == "pdf":
+                return _pdf(text, "Second opinion"), "application/pdf"
+            return text.encode(), "text/markdown; charset=utf-8"
         report = self.report(run_id, version)
         if kind == "pdf":
             return _pdf(report.markdown, report.draft.title), "application/pdf"

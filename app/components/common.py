@@ -17,6 +17,8 @@ STATUS_TEXT = {
 }
 STAGE_TEXT = {
     Stage.QUEUED: "Waiting to start",
+    Stage.CHECKING_LINKS: "Opening the links in the answer",
+    Stage.READING_ANSWER: "Finding the statements that can be checked",
     Stage.PLANNING: "Planning the research",
     Stage.GATHERING: "Searching and reading sources",
     Stage.RESEARCHING: "Research agents are extracting evidence",

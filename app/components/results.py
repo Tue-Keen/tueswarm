@@ -33,14 +33,14 @@ def render(service: ResearchService, run: RunSummary, go: Callable[..., None]) -
         _headline(service, run, result, version)
     else:
         st.info("No report was produced. What the agents had gathered is below.")
-        _delete(service, run, go)
+        delete_button(service, run, go)
     if run.progress.warnings:
         with st.expander(f"Warnings from this run ({len(run.progress.warnings)})"):
             for warning in run.progress.warnings:
                 st.write(f"- {warning}")
     if run.progress.stage_seconds or run.progress.agent_use:
         with st.expander("Where the time went"):
-            _times(run.progress)
+            times(run.progress)
 
     names = ["Summary", "Full report"] if version else []
     names += [f"Claims ({len(result.claims)})", "Conflicts", "Data", f"Sources ({len(result.sources)})", "Agent work"]
@@ -57,9 +57,9 @@ def render(service: ResearchService, run: RunSummary, go: Callable[..., None]) -
     with tabs["Data"]:
         _data(result)
     with tabs["Sources"]:
-        _sources(result)
+        source_table(result)
     with tabs["Agent work"]:
-        _agent_work(service, run.id)
+        agent_work(service, run.id)
 
 
 def _duration(seconds: float) -> str:
@@ -69,7 +69,7 @@ def _duration(seconds: float) -> str:
     return f"{minutes} min {rest} s" if minutes else f"{rest} s"
 
 
-def _times(progress: RunProgress) -> None:
+def times(progress: RunProgress) -> None:
     steps = sorted(progress.stage_seconds.items(), key=lambda item: item[1], reverse=True)
     if steps:
         rows = [{"Step": STAGE_TEXT[stage], "Time": _duration(seconds)} for stage, seconds in steps]
@@ -152,10 +152,10 @@ def _headline(service: ResearchService, run: RunSummary, result: ResearchResult,
         width="stretch",
     )
     with buttons[3]:
-        _delete(service, run, go=None)
+        delete_button(service, run, go=None)
 
 
-def _delete(service: ResearchService, run: RunSummary, go: Callable[..., None] | None) -> None:
+def delete_button(service: ResearchService, run: RunSummary, go: Callable[..., None] | None) -> None:
     with st.popover("Delete", icon=":material/delete:", width="stretch"):
         st.write("Delete this research, its sources and every report version? This cannot be undone.")
         if st.button("Delete permanently", type="primary", key=f"delete-{run.id}"):
@@ -253,7 +253,7 @@ def _data(result: ResearchResult) -> None:
         )
 
 
-def _sources(result: ResearchResult) -> None:
+def source_table(result: ResearchResult) -> None:
     st.caption(DISCLAIMER)
     rows = [
         {
@@ -283,7 +283,7 @@ def _sources(result: ResearchResult) -> None:
     )
 
 
-def _agent_work(service: ResearchService, run_id: str) -> None:
+def agent_work(service: ResearchService, run_id: str) -> None:
     records = service.repository.agent_outputs(run_id)
     if not records:
         st.write("No agent finished a step.")
