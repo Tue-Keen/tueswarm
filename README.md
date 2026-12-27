@@ -34,12 +34,24 @@ Paste an answer from ChatGPT, Gemini, Claude or any other AI under **Check an an
 1. **Opens every link** in it, and says which pages do not exist, and which do not say what the answer says.
 2. **Looks for other sources** for each statement, so that the check does not rest on the answer's own links.
 3. **Marks each statement** as confirmed, partly confirmed, contradicted, or without support, with the source's own words.
+4. **Says what is right instead**, such as "1912", not "1915", and gives you a corrected copy of the answer.
 
 ![A checked answer](docs/images/second-opinion.png)
 
 One agent lists the statements, and another compares them with passages. Code takes the answer apart, opens the links,
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
+
+A correction uses only words that stand in a source, and the check shows you where. The model may suggest what is right,
+but code then looks for a passage that says so, and the corrected statement has to pass the same check as any other.
+Sources that disagree give no correction. For health, law and money, two independent sources must agree. Often there is
+none, for example for a myth, where no single word is wrong.
+
+Measured with Qwen3 30B on the statements below: 21 of 35 contradicted statements got a correction. After improvements,
+four of the eleven answers were checked again, chosen because most was missing there: 13 of 14 got one, where it was 3 of
+12 before. None was false. But two of the first 21 miss the point: "Alexander Graham Bell invented the light bulb" became
+"invented the telephone", and "the first American in space" became "the first Soviet in space".
+So read the quote before you use one.
 
 **Measured on 27 December 2026** in LM Studio on a home PC, on 88 statements with known answers, written by an AI. One run
 for each model, 5 to 17 minutes for each answer of 8 statements.
@@ -51,7 +63,8 @@ for each model, 5 to 17 minutes for each answer of 8 statements.
 | Gemma 4 E4B, 44 true | 31 | 11 | 2 | 0 | 0 |
 | Gemma 4 E4B, 44 false | 0 | 4 | 13 | 24 | 3 |
 
-- No false statement was confirmed, and no true one was called contradicted. Luck plays a part in a test this small.
+- No false statement was confirmed, and no true one was called contradicted. Luck plays a part in a test this small:
+  Qwen contradicted 39 false statements in this run and 35 in [a second one](evals/results/qwen3-30b-a3b-v5.json).
 - The check was improved with the results on 64 of these statements, so new ones may do worse. On the 24 that were
   [kept apart](evals/third.json), Qwen contradicted 10 of 12 false statements and Gemma 7.
 - With Gemma, 17 false statements got "no support found" or "partly confirmed". Take those marks as a warning.

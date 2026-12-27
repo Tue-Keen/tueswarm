@@ -16,11 +16,14 @@ from models.report import ResearchResult
 from models.research import NO_QUESTION, Depth, ResearchRequest, request_to_check
 from orchestration.second_opinion import STATEMENTS
 from reports.opinion import (
+    CORRECTED_NOTE,
     LINK_LABELS,
     NOTE,
     ORDER,
     SHOWS,
+    by_hand_note,
     claims_of,
+    corrected_text,
     headline,
     label,
     unfit_links,
@@ -164,6 +167,13 @@ def _marked(result: ResearchResult) -> None:
         text += f"{gap}{shown}{marks}"
     with st.container(border=True):
         st.markdown(text)
+    corrected, by_hand = corrected_text(result.opinion)
+    if corrected:
+        st.subheader("Corrected answer")
+        st.caption(CORRECTED_NOTE)
+        st.code(corrected, language=None, wrap_lines=True)
+    if by_hand:
+        st.caption(by_hand_note(by_hand))
 
 
 def _statements(result: ResearchResult) -> None:

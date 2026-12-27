@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections import Counter
 
 from models.claim import Claim, VerificationStatus
-from models.opinion import CheckedLink, LinkState, Opinion, Shows
+from models.opinion import AnswerSentence, CheckedLink, LinkState, Opinion, Shows
 from models.report import ResearchResult
-from tools.answer_text import readable
+from tools.answer_text import join_answer, readable, replace_once
 from tools.citation_manager import format_reference, link_citations
 from tools.source_evaluator import DISCLAIMER
 
@@ -30,6 +30,11 @@ SHOWS = {
 NOTE = (
     "Sentences without a mark were not checked. They may be opinions or advice, or less important statements. "
     "No support found does not mean false, and a confirmed statement can still be wrong if its sources are."
+)
+
+CORRECTED_NOTE = (
+    "Only words that a source contradicts were replaced, with the words of that source. Statements without support "
+    "are still in it, and its links are the old ones. Read it before you use it."
 )
 
 
@@ -69,6 +74,35 @@ def claims_of(opinion: Opinion, claims: list[Claim]) -> dict[int, list[Claim]]:
     for claim in claims:
         found.setdefault(opinion.sentence_of.get(claim.id, 0), []).append(claim)
     return found
+
+
+def corrected_answer(opinion: Opinion) -> tuple[list[AnswerSentence], int]:
+    """The sentences of the answer with the corrections in them, and how many corrections have to be made by hand."""
+    sentences = [s.model_copy() for s in opinion.sentences]
+    done: set[tuple[int, str, str]] = set()
+    by_hand = 0
+    for key, correction in opinion.corrections.items():
+        number = opinion.sentence_of[key]
+        change = (number, correction.wrong.lower(), correction.right.lower())
+        if change in done:
+            continue
+        text = replace_once(sentences[number - 1].text, correction.wrong, correction.right)
+        if text is None:
+            by_hand += 1
+        else:
+            sentences[number - 1].text = text
+            done.add(change)
+    return (sentences if done else []), by_hand
+
+
+def corrected_text(opinion: Opinion) -> tuple[str, int]:
+    """The corrected answer as it was pasted, with its links and marks. Empty if nothing in it was changed."""
+    sentences, by_hand = corrected_answer(opinion)
+    return join_answer(sentences).strip(), by_hand
+
+
+def by_hand_note(count: int) -> str:
+    return f"{count} more correction{'' if count == 1 else 's'} could not be placed. See the statements."
 
 
 def unfit_links(result: ResearchResult) -> list[tuple[CheckedLink, Claim]]:
@@ -112,6 +146,14 @@ def render_opinion(result: ResearchResult, warnings: list[str] | None = None) ->
         gap = "\n\n" if "\n" in sentence.lead else " " if text else ""
         text += f"{gap}{plain(readable(sentence.text))}{marks}"
     parts.append(text)
+    corrected, by_hand = corrected_answer(opinion)
+    if corrected:
+        text = ""
+        for sentence in corrected:
+            gap = "\n\n" if "\n" in sentence.lead else " " if text else ""
+            text += f"{gap}{plain(readable(sentence.text))}"
+        note = f"{CORRECTED_NOTE} {by_hand_note(by_hand)}" if by_hand else CORRECTED_NOTE
+        parts += ["## The answer, corrected", f"*{note}*", text]
     if warnings:
         parts += ["## Warnings", "\n".join(f"- {plain(w)}" for w in warnings)]
     if sources:

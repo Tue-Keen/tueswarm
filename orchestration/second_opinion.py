@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from typing import Any
 
 from agents import answer_checker, fact_checker
 from agents.answer_checker import cautious, suspicious
-from agents.base import AgentReplyError
+from agents.base import AgentReplyError, AgentSpec
 from agents.fact_checker import Pair
 from config.settings import Settings
 from models.claim import Claim, ClaimCategory, Evidence, VerificationStatus
@@ -34,6 +35,7 @@ SOCIAL_SITES = frozenset(
 )
 NEW_SOURCES_PER_CLAIM = 3
 PAIRS_PER_CALL = 10
+MOST_PASSAGES = 4  # For each correction
 _RANK = [Shows.NOTHING, Shows.PART, Shows.ALL, Shows.DIFFERS]
 
 
@@ -84,6 +86,7 @@ class SecondOpinionWorkflow:
             ("statements", self._find_statements),
             ("search", self._search),
             ("judge", self._judge),
+            ("correct", self._correct),
         ):
             if step not in self.result.completed:
                 self.guard.check()
@@ -266,6 +269,61 @@ class SecondOpinionWorkflow:
             claim.status = S.VERIFIED
         close = [source for (_, source, _), shows in judged if shows == Shows.PART]
         claim.explanation = answer_checker.explain(claim, full, self.registry, close)
+
+    # --- 5. What is right instead --------------------------------------------------------------
+
+    def _correct(self) -> None:
+        """Find what is right instead of a contradicted statement, and check it like any other statement."""
+        wrong = [c for c in self.result.claims if c.status == VerificationStatus.CONTRADICTED]
+        pairs = [(c, e.source_id, e.quote) for c in wrong for e in c.located_evidence("contradicts")]
+        # Claim id and right words to the corrected claim and both words.
+        ideas: dict[tuple[str, str], tuple[Claim, str, str]] = {}
+        found: dict[str, list[tuple[str, str, str]]] = {}
+        quotes: dict[tuple[str, str], str] = {}
+        try:
+            for batch, item in self._asked(answer_checker.CORRECTOR, pairs):
+                claim = batch[item.pair - 1][0]
+                if idea := answer_checker.replaced(claim, item.wrong, item.right):
+                    ideas.setdefault((claim.id, idea[2].lower()), idea)
+            words = {id(new): (old, right) for new, old, right in ideas.values()}
+            for batch, item in self._asked(answer_checker.JUDGE, self._passages_with(ideas, pairs)):
+                new, source, passage = pair = batch[item.pair - 1]
+                old, right = words[id(new)]
+                if answer_checker.holds(item.shows, pair, old):
+                    found.setdefault(new.id, []).append((source, old, right))
+                    quotes.setdefault((new.id, source), passage)
+        except AgentReplyError as error:
+            self.state.warn(f"Some contradicted statements were not corrected: {error}")
+        for claim in wrong:
+            if correction := answer_checker.settle(claim, found.get(claim.id, []), self.registry):
+                self.opinion.corrections[claim.id] = correction
+                claim.explanation = answer_checker.explain_correction(correction)
+                # The passages that say what is right are better evidence than those that made the judge doubt.
+                shown = [
+                    Evidence(source_id=i, quote=quotes[claim.id, i], stance="contradicts")
+                    for i in correction.source_ids
+                ]
+                claim.evidence = claim.located_evidence("supports") + self.registry.check_evidence(shown)[0]
+
+    def _asked(self, agent: AgentSpec, pairs: list[Pair]) -> Iterator[tuple[list[Pair], Any]]:
+        """Each usable answer of an agent about numbered pairs, with the pairs it was asked about."""
+        for start in range(0, len(pairs), PAIRS_PER_CALL):
+            batch = pairs[start : start + PAIRS_PER_CALL]
+            for item in self.manager.run_one(agent, answer_checker.pairs_task(batch, self.registry)).answers:
+                if 0 < item.pair <= len(batch):
+                    yield batch, item
+
+    def _passages_with(self, ideas: dict[tuple[str, str], tuple[Claim, str, str]], pairs: list[Pair]) -> list[Pair]:
+        """Passages that contain the right words: those that were judged, and others in the pages that were read."""
+        sources = [s for s in self.registry.all() if s.content]
+        found: list[Pair] = []
+        for new, _, right in ideas.values():
+            known = [(new, source, text) for claim, source, text in pairs if claim.id == new.id]
+            others = best_passages([new], sources, per_claim=8, per_source=2)
+            fitting = [p for p in [*known, *others] if answer_checker.says(p[2], right)]
+            unique = {(source, text): (new, source, text) for _, source, text in fitting}
+            found += list(unique.values())[:MOST_PASSAGES]
+        return found
 
     def _save(self) -> None:
         self.on_save(self.result)

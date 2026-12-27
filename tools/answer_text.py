@@ -130,6 +130,22 @@ def _attach_links(sentences: list[AnswerSentence]) -> None:
             sentence.links = list(dict.fromkeys([*sentence.links, *noted]))
 
 
+def find_once(text: str, words: str) -> re.Match | None:
+    """Where the words stand in a text, if they stand there exactly once. "19" is not in "1915" or "3.19"."""
+    found = list(re.finditer(rf"(?<![\w])(?<!\d[.,]){re.escape(words)}(?!\w)(?![.,]\d)", text, re.IGNORECASE))
+    return found[0] if len(found) == 1 else None
+
+
+def replace_once(text: str, wrong: str, right: str) -> str | None:
+    """A sentence with some words replaced, or None if it is not clear where. Addresses stay as they are."""
+    addresses = [m.span(2) for m in _MARKDOWN_LINK.finditer(text)] + [m.span() for m in _BARE_LINK.finditer(text)]
+    hidden = list(text)
+    for start, end in addresses:
+        hidden[start:end] = "\0" * (end - start)
+    place = find_once("".join(hidden), wrong)
+    return text[: place.start()] + right + text[place.end() :] if place else None
+
+
 def _notes(text: str) -> list[int]:
     """The numbers in "[1]", "[1, 3]" and "[2-4]"."""
     numbers: list[int] = []

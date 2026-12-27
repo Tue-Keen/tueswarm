@@ -52,6 +52,8 @@ def judge(prompt: str, call: int) -> dict:
             shows = "all" if "42%" in passage else "contradicts" if "25%" in passage else "nothing"
         elif "55%" in claim and "30%" in passage:
             shows = "contradicts"
+        elif "30%" in claim and "30%" in passage:
+            shows = "all"
         answers.append({"pair": int(number), "shows": shows})
     return {"answers": answers}
 
@@ -61,12 +63,18 @@ def second_look(prompt: str, call: int) -> dict:
     return {"answers": [{"pair": int(n), "same_thing": True, "both_can_be_true": "42%" in c} for n, c in pairs]}
 
 
+def correct(prompt: str, call: int) -> dict:
+    pairs = re.findall(r"Pair (\d+)\. Claim: (.*)\nSource", prompt)
+    return {"answers": [{"pair": int(n), "wrong": "55%", "right": "30%"} for n, c in pairs if "55%" in c]}
+
+
 @pytest.fixture
 def world(model, web):
     model.replies |= {
         "Answer Reading Agent": read,
         "Fact Checking Agent": judge,
         "Second Look Agent": second_look,
+        "Correction Agent": correct,
     }
     real = web.__call__
 
@@ -105,8 +113,15 @@ def test_a_whole_check(service, model):
     assert headline(result) == (
         "3 statements looked up: 1 confirmed, 1 no support found, 1 contradicted. 2 links: 1 opened, 1 not existing."
     )
-    # Listing the statements, judging, and a second look at the contradictions.
-    assert [name for name, _ in model.calls] == ["Answer Reading Agent", "Fact Checking Agent", "Second Look Agent"]
+    # Listing the statements, judging, a second look at the contradictions, what is right instead, and is it so?
+    names = [
+        "Answer Reading Agent",
+        "Fact Checking Agent",
+        "Second Look Agent",
+        "Correction Agent",
+        "Fact Checking Agent",
+    ]
+    assert [name for name, _ in model.calls] == names
 
 
 def test_the_report(service):
