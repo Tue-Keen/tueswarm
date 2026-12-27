@@ -288,6 +288,9 @@ class SecondOpinionWorkflow:
         fact_checker.adjudicate(claim, verdict, self.registry)
         if full and answer_checker.second_source(claim, self.registry):
             claim.status = S.VERIFIED
+        supports = [e.source_id for e in claim.located_evidence("supports")]
+        if claim.status == S.VERIFIED and not answer_checker.well_sourced(claim, supports, self.registry):
+            claim.status = S.PARTIALLY_VERIFIED
         close = [source for (_, source, _), shows in judged if shows == Shows.PART]
         claim.explanation = answer_checker.explain(claim, full, self.registry, close)
 

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from agents.answer_checker import cautious, claims_from, without_conversion
+from agents.answer_checker import cautious, claims_from, well_sourced, without_conversion
 from models.claim import Claim
 from models.opinion import AnswerClaims
+from models.source import Source
+from tests.test_second_opinion import CLAIMS, check, service, world  # noqa: F401
 from tools.answer_text import split_answer
+from tools.citation_manager import SourceRegistry
 
 LAUNCH = "The James Webb Space Telescope was launched in December 2021."
 SLEEP = "Consuming caffeine too close to bedtime is the most common cause of sleep disruption."
@@ -75,3 +78,50 @@ def test_a_wrong_subject_is_not_put_in():
     told = {"sentence": 2, "text": "It protects the telescope from heat", "subject": "Webb Telescope"}
     [(claim, _, _)], _ = claims_from(AnswerClaims(claims=[told]), split_answer(answer), 5)
     assert claim.text == "It protects the telescope from heat"
+
+
+BLOGS = ("caffcalc.com", "kitchendemy.com")  # The sites behind a "confirmed" for this advice in a real check
+
+
+@pytest.mark.parametrize(
+    ("sites", "category", "enough"),
+    [
+        (BLOGS, "health", False),
+        (("caffcalc.com", "www.efsa.europa.eu"), "health", True),
+        (("caffcalc.com", "www.mayoclinic.org"), "health", True),
+        (("caffcalc.com", "notmayoclinic.org"), "health", False),
+        (("caffcalc.com", "www.fda.gov.example.com"), "health", False),
+        (BLOGS, "financial", False),
+        (BLOGS, "legal", False),
+        (BLOGS, "scientific", True),
+        (BLOGS, "general", True),
+    ],
+)
+def test_advice_needs_a_source_of_a_known_kind(sites, category, enough):
+    registry = SourceRegistry(9)
+    ids = [registry.add(Source(url=f"https://{s}/a", title=s, content=s))[0].id for s in sites]
+    assert well_sourced(Claim(text="Up to 200 mg a day", category=category), ids, registry) == enough
+
+
+@pytest.mark.parametrize(
+    ("text", "category"),
+    [
+        ("Pregnant women are advised to limit their intake", "health"),
+        ("Up to 400 mg of caffeine per day is considered safe", "health"),
+        ("The telescope was launched in 2021", "scientific"),
+        ("The magma reached 1,200 degrees", "scientific"),
+    ],
+)
+def test_a_statement_about_the_body_counts_as_health(text, category):
+    told = {"sentence": 1, "text": text, "category": "scientific"}
+    [(claim, _, _)], _ = claims_from(AnswerClaims(claims=[told]), split_answer(f"{text}."), 5)
+    assert claim.category == category
+
+
+@pytest.mark.parametrize(("known", "status"), [(True, "VERIFIED"), (False, "PARTIALLY_VERIFIED")])
+def test_a_whole_check_says_when_no_source_is_known(service, model, monkeypatch, known, status):  # noqa: F811
+    model.replies["Answer Reading Agent"] = lambda prompt, call: {"claims": [{**CLAIMS[0], "category": "health"}]}
+    monkeypatch.setattr("agents.answer_checker.is_known", lambda source: known)
+    [claim] = check(service)[1].claims
+    assert claim.status == status, claim.explanation
+    assert ("none is known" in claim.explanation) != known

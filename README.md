@@ -56,6 +56,10 @@ for each model, 5 to 17 minutes for each answer of 8 statements.
 - With Gemma, 17 false statements got "no support found" or "partly confirmed". Take those marks as a warning.
 - All 9 invented links were found, and so were all 11 links to a page about something else.
 
+A real ChatGPT answer about caffeine showed another weak point: advice for pregnant women was confirmed by a coffee blog
+and a calculator site. Statements about health, law and money now also need an official, scientific or medical source, a
+large newspaper or an encyclopedia. This came after the table above, which was not measured again.
+
 An earlier version confirmed that "a marathon is about 26 kilometres long", because sources say 26 miles. Units are now
 compared. The results of [earlier versions](evals/results) are kept, with the [first](evals/first.json) and
 [second](evals/second.json) set they were measured on.

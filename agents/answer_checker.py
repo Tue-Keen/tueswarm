@@ -16,6 +16,7 @@ from tools.citation_manager import SourceRegistry
 from tools.numbers import amounts_in, matches, measures_in, other_amount, values_in, wrong_unit
 from tools.passages import sentences, stem, terms
 from tools.safety import wrap_untrusted
+from tools.source_evaluator import is_known
 
 READER = AgentSpec(
     key="answer_reader",
@@ -142,7 +143,8 @@ def claims_from(
         ):
             continue
         text = _named(without_conversion(" ".join(item.text.split())), item.subject.strip(), everything)
-        claim = Claim(text=text, category=item.category, importance=item.importance, found_by=READER.name)
+        category = ClaimCategory.HEALTH if _BODY.search(text) else item.category
+        claim = Claim(text=text, category=category, importance=item.importance, found_by=READER.name)
         kept.append((claim, item.sentence, re.sub(r"\s+", " ", item.search_query).strip()))
     rank = {"high": 0, "medium": 1, "low": 2}
     chosen = sorted(kept, key=lambda k: rank[k[0].importance])[:most]
@@ -164,6 +166,14 @@ def _reversed(claim: str, said: str) -> bool:
         return False
     whole = set(terms(re.sub(r"(?i)\b(?:do|does|did|can)\b", " ", _NOT.sub(" ", said))))
     return bool(_NOT.search(claim)) or len(whole & set(terms(claim))) >= 0.8 * len(whole)
+
+
+# Small models call many of these "scientific", but somebody may act on them.
+_BODY = re.compile(
+    r"\d ?(?:mg|mcg|milligrams?|micrograms?)\b|\b(?:pregnan\w+|breastfe\w+|dos(?:e|es|age)|medicines?|medications?"
+    r"|vaccin\w+|symptoms?|side effects?|blood (?:pressure|sugar)|diabet\w+|cancers?|vitamins?|insomnia|sleep)\b",
+    re.IGNORECASE,
+)
 
 
 def _named(text: str, subject: str, answer: str) -> str:
@@ -348,6 +358,11 @@ MOST_WORDS = 8
 _TWO_SOURCES = {ClaimCategory.HEALTH, ClaimCategory.LEGAL, ClaimCategory.FINANCIAL}
 
 
+def well_sourced(claim: Claim, source_ids: Sequence[str], registry: SourceRegistry) -> bool:
+    """Whether a statement that somebody may act on has a source of a known kind. Two blogs can repeat one mistake."""
+    return claim.category not in _TWO_SOURCES or any(is_known(registry.get(i)) for i in source_ids)
+
+
 def replaced(claim: Claim, wrong: str, right: str) -> tuple[Claim, str, str] | None:
     """The claim with other words in place of the wrong ones, and both words. None if they do not fit.
 
@@ -409,7 +424,7 @@ def settle(claim: Claim, found: list[tuple[str, str, str]], registry: SourceRegi
     ids = list(dict.fromkeys(source for source, _, _ in found))
     origins = registry.independent_origins([Evidence(source_id=i, quote="") for i in ids])
     # One page is not enough to tell somebody another dose or another law.
-    if claim.category in _TWO_SOURCES and len(origins) < 2:
+    if (claim.category in _TWO_SOURCES and len(origins) < 2) or not well_sourced(claim, ids, registry):
         return None
     return Correction(wrong=wrong, right=right, source_ids=ids)
 
@@ -438,6 +453,11 @@ def explain(claim: Claim, full: bool, registry: SourceRegistry, close: Sequence[
     if claim.status == S.PARTIALLY_VERIFIED and full:
         if origins < 2:
             return f"Only one source says this {cited(supports)}. A second one would confirm it."
+        if not well_sourced(claim, [e.source_id for e in supports], registry):
+            return (
+                f"{origins} sites say this {cited(supports)}, but none is known to be an official, scientific or "
+                "medical source, a large newspaper or an encyclopedia. Look for one before you rely on it."
+            )
         return f"Several sources say this {cited(supports)}, but too few of the pages could be read in full."
     if close:
         ids = ", ".join(dict.fromkeys(close))

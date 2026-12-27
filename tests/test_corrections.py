@@ -78,14 +78,13 @@ def test_a_corrected_claim_is_judged_like_any_other(claim, passage, wrong, answe
     assert holds(answer, (Claim(text=claim), "S1", passage), wrong) == expected
 
 
-def settled(rights: list[str], **options) -> Correction | None:
+def settled(rights: list[str], sites: tuple[str, ...] = (), **options) -> Correction | None:
     registry = SourceRegistry(9)
     claim = Claim(text=TITANIC, **options)
     found = []
     for number, right in enumerate(rights):
-        source, _ = registry.add(
-            Source(url=f"https://site{number}.example/a", title=f"Page {number}", content=f"{right} {number}")
-        )
+        site = sites[number] if number < len(sites) else f"site{number}.example"
+        source, _ = registry.add(Source(url=f"https://{site}/a", title=f"Page {number}", content=f"{right} {number}"))
         claim.evidence.append(Evidence(source_id=source.id, quote=right, stance="contradicts", located=True))
         found.append((source.id, "1915", right))
     return settle(claim, found, registry)
@@ -101,7 +100,10 @@ def test_sources_must_agree():
 
 def test_health_needs_two_sources():
     assert settled(["20 mg"], category="health") is None and settled(["8"], category="scientific")
-    assert settled(["20 mg", "20 mg"], category="health")
+    assert settled(["20 mg"], ("www.nhs.uk",), category="health") is None
+    assert settled(["20 mg", "20 mg"], ("www.nhs.uk",), category="health")
+    # Two sites that nobody answers for may have copied one mistake.
+    assert settled(["20 mg", "20 mg"], category="health") is None
 
 
 def test_only_the_words_change_and_never_an_address():
