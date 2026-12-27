@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -53,11 +54,26 @@ sentence = st.lists(words, min_size=10, max_size=15).map(" ".join)
 @example("[S1-S99]")
 @example("https://x.org/ahttps://x.org/a]https://x.org/ahttps://x.org/ahttps://x.org/a")
 @example("hthttps://x.org/a tps://evil.example")
+@example("[S99https://x.org/a]")
+@example("[S[S98]99]")
 def test_no_unknown_source_survives(text):
     cleaned, unknown = remove_unknown_citations(text, KNOWN)
     assert set(cited_ids(cleaned)) <= KNOWN
     assert not re.search(r"https?://\w", cleaned)
     assert not {i for i in unknown if re.fullmatch(r"S\d+", i)} & KNOWN
+
+
+@pytest.mark.parametrize(
+    ("text", "cleaned"),
+    [
+        ("See [the report](https://x.org/a) today.", "See the report today."),
+        ("See [the report](www.x.org/a) today.", "See the report today."),
+        ("![chart](https://x.org/a.png) It fell [S1].", "chart It fell [S1]."),
+        ("It fell [S1, S99] .", "It fell [S1]."),
+    ],
+)
+def test_a_typed_link_leaves_only_its_words(text, cleaned):
+    assert remove_unknown_citations(text, KNOWN)[0] == cleaned
 
 
 @settings(max_examples=300, deadline=None)

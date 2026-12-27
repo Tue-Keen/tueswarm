@@ -263,7 +263,6 @@ _ADDRESS = re.compile(r"https?://[^\s)\]>]+")
 def remove_unknown_citations(text: str, known: set[str]) -> tuple[str, list[str]]:
     """Strip citations to ids that are not in the registry, and any URLs the model typed."""
     unknown: list[str] = []
-    text = normalise_citations(text)
 
     def fix(match: re.Match) -> str:
         ids = _ID.findall(match.group(1))
@@ -271,14 +270,16 @@ def remove_unknown_citations(text: str, known: set[str]) -> tuple[str, list[str]
         good = [i for i in ids if i in known]
         return f"[{', '.join(good)}]" if good else ""
 
-    text = CITATION.sub(fix, text)
-    text = re.sub(r"!?\[([^\]]*)\]\((?:https?:|www\.)[^)]*\)", r"\1", text)
-    # Again until none is left: what stands around an address can form a new one.
-    while found := _ADDRESS.findall(text):
-        unknown += found
+    before = None
+    # Taking something out can put a new address or a new citation together from what was around it.
+    while text != before:
+        before = text
+        text = CITATION.sub(fix, normalise_citations(text))
+        text = re.sub(r"!?\[([^\]]*)\]\((?:https?:|www\.)[^)]*\)", r"\1", text)
+        unknown += _ADDRESS.findall(text)
         text = _ADDRESS.sub("", text)
-    text = re.sub(r"[ \t]+([.,;:])", r"\1", text)
-    text = re.sub(r"(?<=\S)  +", " ", text)
+        text = re.sub(r"[ \t]+([.,;:])", r"\1", text)
+        text = re.sub(r"(?<=\S)  +", " ", text)
     return text, list(dict.fromkeys(unknown))
 
 
