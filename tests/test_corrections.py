@@ -29,6 +29,14 @@ MARATHON = "A marathon is about 26 kilometres long"
         ("Spiders have six legs", "six", "eight", "Spiders have eight legs"),
         (MARATHON, "26 kilometres", "42.195 km", "A marathon is about 42.195 km long"),
         ("Sydney is the capital of Australia", "Sydney", "Canberra", "Canberra is the capital of Australia"),
+        ("Vincent van Gogh painted Guernica", "Vincent van Gogh", "Picasso", "Picasso painted Guernica"),
+        ("The Louvre is in London", "London", "Paris", "The Louvre is in Paris"),
+        (
+            "The speed of light is about 300,000 kilometres per hour",
+            "300,000 kilometres per hour",
+            "300,000 kilometres per second",
+            "The speed of light is about 300,000 kilometres per second",
+        ),
         # The wrong words must stand in the claim, once.
         (TITANIC, "1916", "1912", None),
         ("From 1915 to 1915", "1915", "1912", None),

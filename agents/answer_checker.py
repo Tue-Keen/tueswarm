@@ -82,8 +82,12 @@ In each numbered pair the passage contradicts the claim. For each pair, answer:
 number, copy its unit too, such as "26 kilometres".
 - right: the few words that belong in their place, such as "1912". Copy them from the passage. If it does not say
 them, give the words that you expect. A source is then searched for them.
-The claim must read well and be true when right stands in the place of wrong. Change nothing else. If no word is
-wrong by itself, as in a myth, or if you do not know what is right, leave both empty.
+The claim must read well and be true when right stands in the place of wrong. Change nothing else.
+Give a few words each time, never the whole claim or a whole sentence:
+- Claim "The Louvre is in London": wrong "London", right "Paris".
+- Claim "The bridge opened in 1934", passage "It opened on 15 August 1914 after ten years of work": wrong "1934",
+right "1914".
+If no word is wrong by itself, as in a myth, or if you do not know what is right, leave both empty.
 """,
     output=ReplacementOutput,
 )
@@ -269,7 +273,9 @@ def replaced(claim: Claim, wrong: str, right: str) -> tuple[Claim, str, str] | N
     wrong, right = (" ".join(w.split()).strip(" .,;\"'\u201c\u201d") for w in (wrong, right))
     if not wrong or not right or _MARKUP.search(wrong + right) or max(len(wrong), len(right)) > 80:
         return None
-    if len(right.split()) > MOST_WORDS or 2 * len(terms(wrong)) > len(terms(claim.text)):
+    # What the claim is about must stay: "painted Guernica", or at least "Louvre" when one word is wrong.
+    kept = len(set(terms(claim.text)) - set(terms(wrong)))
+    if len(right.split()) > MOST_WORDS or kept < min(2, len(terms(wrong))) or not kept:
         return None
     place = find_once(claim.text, wrong)
     # "One" is in most passages without being an amount: "she won one of them".
