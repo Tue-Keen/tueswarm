@@ -7,7 +7,9 @@ from collections.abc import Callable
 
 import pandas as pd
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
+from app.components import look
 from app.components.common import STAGE_TEXT, status_badge
 from database.repository import RunSummary
 from models.claim import Claim, VerificationStatus
@@ -26,14 +28,15 @@ def _pdf(run_id: str, version: int, _service: ResearchService) -> bytes:
     return _service.export(run_id, "pdf", version)[0]
 
 
-def render(service: ResearchService, run: RunSummary, go: Callable[..., None]) -> None:
+def render(service: ResearchService, run: RunSummary, go: Callable[..., None], actions: DeltaGenerator) -> None:
     result = service.repository.load_result(run.id)
     version = _choose_version(result)
     if version:
-        _headline(service, run, result, version)
+        _headline(service, run, result, version, actions)
     else:
         st.info("No report was produced. What the agents had gathered is below.")
-        delete_button(service, run, go)
+        with actions:
+            delete_button(service, run, go)
     if run.progress.warnings:
         with st.expander(f"Warnings from this run ({len(run.progress.warnings)})"):
             for warning in run.progress.warnings:
@@ -115,7 +118,9 @@ def _choose_version(result: ResearchResult) -> ReportVersion | None:
     )
 
 
-def _headline(service: ResearchService, run: RunSummary, result: ResearchResult, version: ReportVersion) -> None:
+def _headline(
+    service: ResearchService, run: RunSummary, result: ResearchResult, version: ReportVersion, actions: DeltaGenerator
+) -> None:
     cells = st.columns(4)
     score = "Not scored" if version.quality_score is None else f"{version.quality_score}/100"
     cells[0].metric("Quality score", score)
@@ -131,32 +136,18 @@ def _headline(service: ResearchService, run: RunSummary, result: ResearchResult,
             + "Read it with care."
         )
     name = f"research-{run.id[:8]}-v{version.version}"
-    buttons = st.columns(4)
-    buttons[0].download_button(
-        "Markdown", version.markdown, f"{name}.md", "text/markdown", icon=":material/download:", width="stretch"
-    )
-    buttons[1].download_button(
-        "PDF",
-        _pdf(run.id, version.version, service),
-        f"{name}.pdf",
-        "application/pdf",
-        icon=":material/download:",
-        width="stretch",
-    )
-    buttons[2].download_button(
-        "All data (JSON)",
-        result.model_dump_json(indent=2),
-        f"{name}.json",
-        "application/json",
-        icon=":material/download:",
-        width="stretch",
-    )
-    with buttons[3]:
+    with actions:
+        with st.popover("Download", icon=":material/download:"):
+            pdf = _pdf(run.id, version.version, service)
+            st.download_button("PDF", pdf, f"{name}.pdf", "application/pdf", width="stretch")
+            st.download_button("Markdown", version.markdown, f"{name}.md", "text/markdown", width="stretch")
+            data = result.model_dump_json(indent=2)
+            st.download_button("All data (JSON)", data, f"{name}.json", "application/json", width="stretch")
         delete_button(service, run, go=None)
 
 
 def delete_button(service: ResearchService, run: RunSummary, go: Callable[..., None] | None) -> None:
-    with st.popover("Delete", icon=":material/delete:", width="stretch"):
+    with st.popover("Delete", icon=":material/delete:"):
         st.write("Delete this research, its sources and every report version? This cannot be undone.")
         if st.button("Delete permanently", type="primary", key=f"delete-{run.id}"):
             service.repository.delete(run.id)
@@ -214,8 +205,8 @@ def _claim(claim: Claim, result: ResearchResult) -> None:
                     source = urls.get(item.source_id)
                     verb = "Supports" if item.stance == "supports" else "Contradicts"
                     title = source.title if source else item.source_id
-                    st.markdown(f"**{verb}** · {_linked(f'[{item.source_id}]', result)} {title}")
-                    st.text(f"“{item.quote}”")
+                    look.quote(item.quote)
+                    st.caption(f"{verb} it. {_linked(f'[{item.source_id}]', result)} {title}")
                 for flag in claim.flags:
                     st.write(f"- Flag: {flag}")
 
