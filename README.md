@@ -39,22 +39,21 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on 64 statements with known answers, written by an AI.
-The check was improved with the [first set](evals/first.json), so only the [second set](evals/second.json) is a fair test.
-One run of each, about 8 minutes per answer.
+**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on 24 statements with known answers, written by an AI
+and [not used to improve the check](evals/third.json). One run, 10 to 14 minutes for each answer of 8 statements.
 
 | | Confirmed | Partly confirmed | No support found | Contradicted |
 |---|---|---|---|---|
-| **Second set:** 12 true statements | 9 | 3 | 0 | 0 |
-| **Second set:** 12 false statements | 1 | 0 | 6 | 5 |
-| First set: 20 true statements | 15 | 3 | 2 | 0 |
-| First set: 20 false statements | 0 | 2 | 8 | 10 |
+| 12 true statements | 8 | 4 | 0 | 0 |
+| 12 false statements | 0 | 1 | 5 | 6 |
 
-- No true statement was called contradicted.
-- One false statement was confirmed: "a marathon is about 26 kilometres long". It is 26 miles, and the check does not
-  compare units yet.
+- No false statement was confirmed, and no true one was called contradicted. With 24 statements, luck plays a part.
 - About half of the false statements get "no support found" instead of "contradicted". Take that mark as a warning.
-- All 7 invented links were found, and so were all 8 links to a page about something else.
+- Both invented links were found, and so were all 3 links to a page about something else.
+
+An earlier version confirmed that "a marathon is about 26 kilometres long", because sources say 26 miles. Units are now
+compared. The results of [earlier versions](evals/results) are kept, with the [first](evals/first.json) and
+[second](evals/second.json) set they were measured on.
 
 To measure your own model, or a change to the code, run `python -m evals.run evals/results/NAME.json`. It uses the model
 and search in `.env`.
