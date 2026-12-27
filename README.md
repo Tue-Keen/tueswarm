@@ -47,6 +47,10 @@ but code then looks for a passage that says so, and the corrected statement has 
 Sources that disagree give no correction. For health, law and money, two independent sources must agree. Often there is
 none, for example for a myth, where no single word is wrong.
 
+With Qwen3 30B, on the statements below, 21 of 35 contradicted statements got a correction. All 21 are true, but two miss
+the point: "Alexander Graham Bell invented the light bulb" became "invented the telephone", and "the first American in
+space" became "the first Soviet in space". So read the quote before you use one.
+
 **Measured on 27 December 2026** in LM Studio on a home PC, on 88 statements with known answers, written by an AI. One run
 for each model, 5 to 17 minutes for each answer of 8 statements.
 
@@ -57,7 +61,8 @@ for each model, 5 to 17 minutes for each answer of 8 statements.
 | Gemma 4 E4B, 44 true | 31 | 11 | 2 | 0 | 0 |
 | Gemma 4 E4B, 44 false | 0 | 4 | 13 | 24 | 3 |
 
-- No false statement was confirmed, and no true one was called contradicted. Luck plays a part in a test this small.
+- No false statement was confirmed, and no true one was called contradicted. Luck plays a part in a test this small:
+  Qwen contradicted 39 false statements in this run and 35 in [a second one](evals/results/qwen3-30b-a3b-v5.json).
 - The check was improved with the results on 64 of these statements, so new ones may do worse. On the 24 that were
   [kept apart](evals/third.json), Qwen contradicted 10 of 12 false statements and Gemma 7.
 - With Gemma, 17 false statements got "no support found" or "partly confirmed". Take those marks as a warning.
