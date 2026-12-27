@@ -60,6 +60,10 @@ A real ChatGPT answer about caffeine showed another weak point: advice for pregn
 and a calculator site. Statements about health, law and money now also need an official, scientific or medical source, a
 large newspaper or an encyclopedia. This came after the table above, which was not measured again.
 
+Another real answer gave the Brooklyn Bridge a length of 5,989 feet. That was called wrong, because two pages say 6,016
+feet, although a third page that had been read says 5,989 feet. If a source gives the number that others contradict, the
+report now says that the sources disagree, and corrects nothing.
+
 An earlier version confirmed that "a marathon is about 26 kilometres long", because sources say 26 miles. Units are now
 compared. The results of [earlier versions](evals/results) are kept, with the [first](evals/first.json) and
 [second](evals/second.json) set they were measured on.
