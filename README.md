@@ -4,6 +4,8 @@ A team of eight AI agents that researches a question, checks its own claims agai
 read, and writes a cited report. It is built on the [Swarms](https://github.com/kyegomez/swarms)
 multi-agent framework.
 
+Part of [TUE, the Trusted Understanding Engine](https://github.com/Tue-Keen/tue).
+
 ![Live progress of a research run](docs/images/live-progress.png)
 
 *The screenshots use the test suite's fictional data.*
