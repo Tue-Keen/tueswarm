@@ -90,30 +90,49 @@ _PER = {"s": "second", "sec": "second", "h": "hour", "hr": "hour"}
 _NAMES = list(_UNITS_WRITTEN)
 
 
-def measures_in(text: str) -> dict[str, set[float]]:
-    """Numbers by their unit: {"km": {42.0}, "mile": {26.0}} for "42 km (26 miles)"."""
+_KIND = {name: "length" for name in ("km", "mile", "m", "foot", "cm", "inch")}
+_KIND |= {name: "weight" for name in ("kg", "pound", "tonne")}
+_KIND |= {name: "heat" for name in ("celsius", "fahrenheit")}
+_KIND |= {name: "time" for name in ("second", "minute", "hour", "day", "week", "month", "year")}
+
+
+def _measured(text: str) -> dict[str, list[Amount]]:
     text = re.sub(r"\bmph\b", "miles per hour", re.sub(r"\b(?:kph|kmh)\b", "km per hour", text, flags=re.I), flags=re.I)
-    found: dict[str, set[float]] = {}
+    found: dict[str, list[Amount]] = {}
     for match in _MEASURE.finditer(text):
         unit = next(_NAMES[n] for n in range(len(_NAMES)) if match[f"u{n}"])
         if per := match["per"]:
             unit += f" per {_PER.get(per.lower(), per.lower())}"
-        value = float(match[1].replace(",", "")) * (SCALES[match[2].lower()] if match[2] else 1)
-        found.setdefault(unit, set()).add(value)
+        found.setdefault(unit, []).append(amounts_in(f"{match[1]} {match[2] or ''}")[0])
     return found
 
 
+def measures_in(text: str) -> dict[str, set[float]]:
+    """Numbers by their unit: {"km": {42.0}, "mile": {26.0}} for "42 km (26 miles)"."""
+    return {unit: {amount.value for amount in amounts} for unit, amounts in _measured(text).items()}
+
+
+def _same_kind(unit: str, other: str) -> bool:
+    """Whether two units measure the same sort of thing: miles and kilometres, but not miles and hours."""
+    (one, _, per), (two, _, other_per) = unit.partition(" per "), other.partition(" per ")
+    return unit != other and _KIND[one] == _KIND[two] and bool(per) == bool(other_per)
+
+
 def wrong_unit(claim: str, passage: str) -> bool:
-    """Whether a passage gives a claim's number, but only with another unit: 26 miles for "26 kilometres"."""
+    """Whether a passage gives a claim's number, but only with another unit: 26.2 miles for "26 kilometres"."""
     given = measures_in(passage)
-    for unit, values in measures_in(claim).items():
-        for value in values - given.get(unit, set()):
-            if any(value in other for name, other in given.items() if name != unit):
-                return True
-    return False
+    return any(
+        not matches(amount, list(given.get(unit, ())))
+        and any(matches(amount, list(values)) for other, values in given.items() if _same_kind(unit, other))
+        for unit, amounts in _measured(claim).items()
+        for amount in amounts
+    )
 
 
 def other_amount(claim: str, passage: str) -> bool:
     """Whether a passage measures something in a claim's unit, but never gives the claim's number."""
     given = measures_in(passage)
-    return any(unit in given and not values & given[unit] for unit, values in measures_in(claim).items())
+    return any(
+        unit in given and not any(matches(amount, list(given[unit])) for amount in amounts)
+        for unit, amounts in _measured(claim).items()
+    )
