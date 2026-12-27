@@ -39,18 +39,21 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-**Tried on 26 December 2026** with Gemma 4 E4B in LM Studio: three short answers on general knowledge, written by an AI
-with mistakes put in on purpose, 24 statements in all. Each took 7 to 9 minutes.
+**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on a [fixed set](evals/statements.json) of 40 statements
+with known answers. The set was written by an AI and was not used to build the check. One run, 5 to 8 minutes per answer.
 
-| | Confirmed | Partly confirmed | No support found | Contradicted |
-|---|---|---|---|---|
-| 16 true statements | 12 | 4 | 0 | 0 |
-| 8 false statements | 0 | 1 | 1 | 6 |
+| | Confirmed | Partly confirmed | No support found | Contradicted | Not checked |
+|---|---|---|---|---|---|
+| 20 true statements | 14 | 5 | 1 | 0 | 0 |
+| 20 false statements | 0 | 9 | 3 | 6 | 2 |
 
-All 3 invented links were found, and so were both links to a page about something else. One of the answers was used to
-improve the check, so its 8 statements are not a fair test. The false statement that was partly confirmed ("humans use only
-10 percent of their brains") led to a fix. Checked again after it, that answer gave "no support found" for this statement,
-and one true statement went from confirmed to partly confirmed. This is a small trial, not a measure of accuracy.
+- No false statement was confirmed, and no true one was called contradicted.
+- **Do not trust "partly confirmed" yet.** With this small model, 9 of the 14 statements with that mark were false, such
+  as "the Titanic sank in 1915".
+- All 5 invented links were found, and so were all 5 links to a page about something else.
+
+To measure your own model, or a change to the code, run `python -m evals.run evals/results/NAME.json`. It uses the model
+and search in `.env`.
 
 ## How it works
 
