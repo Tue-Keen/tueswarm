@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Waiting for tueswarm</title>
+    <link rel="icon" href="icons/48.png" />
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 12vh auto 0; max-width: 34rem; padding: 0 1.25rem; font: 1.05rem/1.55 system-ui, sans-serif;
+        color: light-dark(#16203a, #e9edf6); background: light-dark(#fff, #141b2d); }
+      img { width: 40px; }
+      h1 { font-size: 1.7rem; line-height: 1.2; margin: 1rem 0 0.5rem; }
+      li { margin: 0.3rem 0; }
+    </style>
+  </head>
+  <body>
+    <img src="icons/128.png" alt="" />
+    <h1>tueswarm is not running yet</h1>
+    <p>Your text is safe. Start tueswarm, and this page goes on by itself:</p>
+    <ol>
+      <li>Open the tueswarm folder.</li>
+      <li>Double-click <strong>start.bat</strong>, or run the dashboard as you usually do.</li>
+    </ol>
+    <p role="status" id="status">Waiting for it to start.</p>
+    <script type="module" src="waiting.js"></script>
+  </body>
+</html>
