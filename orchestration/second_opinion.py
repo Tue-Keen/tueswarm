@@ -160,11 +160,11 @@ class SecondOpinionWorkflow:
 
     # --- 4. Judging --------------------------------------------------------------------------
 
-    def _pairs(self) -> list[Pair]:
+    def _pairs(self, claims: list[Claim]) -> list[Pair]:
         """For every statement, the likeliest passages of the pages it links, then of the other sources."""
         sources = [s for s in self.registry.all() if s.content]
         pairs: list[Pair] = []
-        for claim in self.result.claims:
+        for claim in claims:
             own = [s for s in sources if s.id in {k.source_id for k in self._links_of(claim)}]
             others = [s for s in sources if s not in own]
             pairs += best_passages([claim], own, per_claim=2 * max(1, min(len(own), 3)), per_source=2, enough=0.2)
@@ -180,7 +180,28 @@ class SecondOpinionWorkflow:
         if not claims:
             return
         self.state.stage(Stage.VERIFYING)
-        pairs = self._pairs()
+        # Whoever waits sees each group as soon as it is done, and an interrupted check goes on with the rest.
+        for group in self._groups([c for c in claims if not c.checked]):
+            self._judge_group(group)
+            self.state.claims(claims, sum(c.checked for c in claims))
+            self._save()
+
+    def _groups(self, claims: list[Claim]) -> Iterator[list[Pair]]:
+        """The pairs of a few statements at a time, as many as fit in one call to the judge."""
+        group: list[Pair] = []
+        for claim in claims:
+            pairs = self._pairs([claim])
+            if not pairs:
+                self._decide(claim, [], had_passages=False)
+                self._note_links([claim], [], {})
+            if group and len(group) + len(pairs) > PAIRS_PER_CALL:
+                yield group
+                group = []
+            group += pairs
+        if group:
+            yield group
+
+    def _judge_group(self, pairs: list[Pair]) -> None:
         answers: dict[int, Shows] = {}
         doubtful: set[int] = set()
         for start in range(0, len(pairs), PAIRS_PER_CALL):
@@ -200,11 +221,11 @@ class SecondOpinionWorkflow:
         shown = {pairs[n][0].id for n, shows in answers.items() if shows == Shows.ALL and n not in doubtful}
         doubtful |= {n for n, shows in answers.items() if shows != Shows.ALL and pairs[n][0].id not in shown}
         self._look_again(pairs, answers, doubtful)
-        self._note_links(pairs, answers)
+        claims = list({id(claim): claim for claim, _, _ in pairs}.values())
+        self._note_links(claims, pairs, answers)
         for claim in claims:
             mine = {n for n, (c, _, _) in enumerate(pairs) if c is claim}
-            self._decide(claim, [(pairs[n], answers[n]) for n in sorted(mine & answers.keys())], bool(mine))
-        self.state.claims(claims, sum(c.checked for c in claims))
+            self._decide(claim, [(pairs[n], answers[n]) for n in sorted(mine & answers.keys())], had_passages=True)
 
     def _title(self, pair: Pair) -> str:
         return self.registry.get(pair[1]).title
@@ -235,9 +256,9 @@ class SecondOpinionWorkflow:
                 ):
                     answers[number] = Shows.NOTHING
 
-    def _note_links(self, pairs: list[Pair], answers: dict[int, Shows]) -> None:
+    def _note_links(self, claims: list[Claim], pairs: list[Pair], answers: dict[int, Shows]) -> None:
         """Record what each linked page shows of the statements beside the link."""
-        for claim in self.result.claims:
+        for claim in claims:
             for link in self._links_of(claim):
                 asked = [n for n, (c, source, _) in enumerate(pairs) if c is claim and source == link.source_id]
                 known = [answers[n] for n in asked if n in answers]

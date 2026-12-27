@@ -15,6 +15,7 @@ from agents import (
     report_writer,
     researcher,
 )
+from app.components import opinion
 from app.components.common import AGENT_TEXT, STAGE_TEXT, duration_since
 from database.repository import RunNotFound
 from models.research import AgentState, RunStatus
@@ -33,7 +34,12 @@ TEAM = [
         quality_reviewer.SPEC,
     )
 ]
-CHECKERS = [answer_checker.READER.name, fact_checker.PAIR_JUDGE.name, answer_checker.SECOND_LOOK.name]
+CHECKERS = [
+    answer_checker.READER.name,
+    fact_checker.PAIR_JUDGE.name,
+    answer_checker.SECOND_LOOK.name,
+    answer_checker.CORRECTOR.name,
+]
 
 
 @st.fragment(run_every=2)
@@ -83,3 +89,5 @@ def render_live(service: ResearchService, run_id: str) -> None:
         with st.expander(f"Warnings ({len(progress.warnings)})", expanded=True):
             for warning in progress.warnings:
                 st.write(f"- {warning}")
+    if run.second_opinion:
+        opinion.render_so_far(service.repository.load_result(run_id))
