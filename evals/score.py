@@ -7,7 +7,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-KEY = json.loads((Path(__file__).parent / "statements.json").read_text(encoding="utf-8"))
+# The check was improved with the results on the first set, so only the second says how good it is.
+HERE = Path(__file__).parent
+SETS = {name: json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")) for name in ("first", "second")}
+KEY = {name: rows for rows_by_name in SETS.values() for name, rows in rows_by_name.items()}
 NOT_LISTED = "Not checked"
 # The worst first. A statement that was split into several takes the worst mark of its parts.
 MARKS = ["Contradicted", "No support found", "Partly confirmed", "Confirmed", NOT_LISTED]
@@ -63,7 +66,18 @@ def table(results: dict) -> str:
     return "\n".join(lines)
 
 
+def report(saved: dict) -> str:
+    """The table of each set that has results."""
+    parts = []
+    for name, rows in SETS.items():
+        answers = {n: a for n, a in saved["answers"].items() if n in rows}
+        if answers:
+            title = f"The {name} set, {len(answers)} of {len(rows)} answers"
+            parts.append(f"{title}\n\n{table(saved | {'answers': answers})}\n")
+    return "\n".join(parts)
+
+
 if __name__ == "__main__":
     for path in sys.argv[1:]:
         saved = json.loads(Path(path).read_text(encoding="utf-8"))
-        print(f"{saved['model']}, {saved['date']}, {len(saved['answers'])} of {len(KEY)} answers\n\n{table(saved)}\n")
+        print(f"{saved['model']}, {saved['date']}\n\n{report(saved)}")

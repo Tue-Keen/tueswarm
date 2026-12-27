@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from config.settings import Settings, get_settings
-from evals.score import KEY, answer, table
+from evals.score import KEY, answer, report
 from models.report import ResearchResult
 from models.research import RunStatus, request_to_check
 from reports.opinion import label
@@ -87,4 +87,4 @@ def run(path: Path, settings: Settings, make_service=ResearchService) -> dict:
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    print("\n" + table(run(Path(sys.argv[1]), get_settings())))
+    print("\n" + report(run(Path(sys.argv[1]), get_settings())))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from agents.base import AgentSpec
 from agents.fact_checker import Pair, numbers_shown, outcome_shown
@@ -12,6 +13,7 @@ from models.research import PairOutput
 from models.source import ContentStatus
 from tools.answer_text import readable
 from tools.citation_manager import SourceRegistry
+from tools.numbers import amounts_in
 from tools.passages import sentences, stem, terms
 from tools.safety import wrap_untrusted
 
@@ -58,7 +60,8 @@ SECOND_LOOK = AgentSpec(
     instructions="""
 In each numbered pair the passage may contradict the claim, but often it does not. For each pair, answer:
 - same_thing: are both about the same thing, the same place and group, and the same time? If the passage is
-about another year, country, group or measure, answer false.
+about another year, country, group or measure, answer false. But if the claim says when something happened, and the
+passage gives another date for that same event, they are about the same thing and cannot both be true.
 - both_can_be_true: could the claim and the passage both be true? If the passage calls the claim a myth or
 untrue, answer false. "Over 40%" and "42%" can both be true.
 "About 42%" and "25%" of the same thing cannot. If you are not sure, answer true.
@@ -138,7 +141,7 @@ def _named(text: str, subject: str, answer: str) -> str:
 
 
 def _years(text: str) -> set[str]:
-    return set(re.findall(r"\b(?:19|20)\d{2}\b", text))
+    return set(re.findall(r"\b(?:1\d|20)\d{2}\b(?![.,]?\d|%| ?[a-z]*(?:met|kilo|years|people|km))", text))
 
 
 _MYTH = re.compile(r"\b(?:myths?|misconceptions?|untrue|not true|debunk\w*|false|falsehood|hoax|fact.check\w*)\b", re.I)
@@ -193,13 +196,24 @@ def suspicious(answer: str, pair: Pair, title: str = "") -> bool:
     return any(unit in given and not numbers & given[unit] for unit, numbers in _counted(claim.text).items())
 
 
+def dates(claim: str) -> set[str]:
+    """The years in a claim that says when something happened, such as "the Titanic sank in 1912".
+
+    In "in 2023 it was 42%" the year only says which figure is meant. The figure is the statement.
+    """
+    years = _years(claim)
+    return years if years and not amounts_in(re.sub("|".join(years), "", claim)) else set()
+
+
 def cautious(answer: str, pair: Pair) -> Shows:
     """The judge's answer for a pair, made milder where the words themselves do not carry it."""
     claim, _, passage = pair
     if answer == Shows.ALL and not (numbers_shown(claim.text, passage) and outcome_shown(claim.text, passage)):
         return Shows.PART
+    if answer == Shows.ALL and dates(claim.text) - _years(passage):
+        return Shows.PART
     asked, given = _years(claim.text), _years(passage)
-    if answer == Shows.DIFFERS and asked and given and not asked & given:
+    if answer == Shows.DIFFERS and asked and given and not asked & given and not dates(claim.text):
         return Shows.NOTHING  # A figure for another year is another figure, not a contradiction.
     return Shows(answer)
 
@@ -219,7 +233,7 @@ def second_source(claim: Claim, registry: SourceRegistry) -> bool:
     )
 
 
-def explain(claim: Claim, full: bool, registry: SourceRegistry) -> str:
+def explain(claim: Claim, full: bool, registry: SourceRegistry, close: Sequence[str] = ()) -> str:
     """One plain sentence about a status, from what is on record."""
     supports, against = claim.located_evidence("supports"), claim.located_evidence("contradicts")
     origins = len(registry.independent_origins(supports))
@@ -237,6 +251,7 @@ def explain(claim: Claim, full: bool, registry: SourceRegistry) -> str:
         if origins < 2:
             return f"Only one source says this {cited(supports)}. A second one would confirm it."
         return f"Several sources say this {cited(supports)}, but too few of the pages could be read in full."
-    if claim.status == S.PARTIALLY_VERIFIED:
-        return f"A source supports part of it, or something close to it {cited(supports)}."
+    if close:
+        ids = ", ".join(dict.fromkeys(close))
+        return f"No source says all of this. The closest says only part of it, or something like it [{ids}]."
     return "Nothing that was read confirms it. That does not make it false."

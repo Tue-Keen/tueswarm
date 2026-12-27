@@ -39,7 +39,7 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on a [fixed set](evals/statements.json) of 40 statements
+**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on a [fixed set](evals/first.json) of 40 statements
 with known answers. The set was written by an AI and was not used to build the check. One run, 5 to 8 minutes per answer.
 
 | | Confirmed | Partly confirmed | No support found | Contradicted | Not checked |

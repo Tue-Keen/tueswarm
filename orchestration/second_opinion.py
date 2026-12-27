@@ -193,6 +193,9 @@ class SecondOpinionWorkflow:
                     answers[start + item.pair - 1] = cautious(item.shows, pair)
                     if suspicious(item.shows, pair, self._title(pair)):
                         doubtful.add(start + item.pair - 1)
+        # What is close to a statement without showing it often contradicts it: "sank in 1912" for "sank in 1915".
+        shown = {pairs[n][0].id for n, shows in answers.items() if shows == Shows.ALL and n not in doubtful}
+        doubtful |= {n for n, shows in answers.items() if shows == Shows.PART and pairs[n][0].id not in shown}
         self._look_again(pairs, answers, doubtful)
         self._note_links(pairs, answers)
         for claim in claims:
@@ -251,20 +254,18 @@ class SecondOpinionWorkflow:
             status = S.VERIFIED
         elif Shows.DIFFERS in shown:
             status = S.CONTRADICTED
-        elif Shows.PART in shown:
-            status = S.PARTIALLY_VERIFIED
-        # Passages that show only part of it would otherwise count as further sources for all of it.
-        support = Shows.ALL if full else Shows.PART
+        # A passage that shows only part of a statement does not confirm it.
         evidence = [
             Evidence(source_id=source, quote=text, stance="contradicts" if shows == Shows.DIFFERS else "supports")
             for (_, source, text), shows in judged
-            if shows == Shows.DIFFERS or (shows == support and status != S.CONTRADICTED)
+            if shows in (Shows.ALL, Shows.DIFFERS)
         ]
         verdict = Verdict(claim_id=claim.id, status=status, explanation="", evidence=evidence)
         fact_checker.adjudicate(claim, verdict, self.registry)
         if full and answer_checker.second_source(claim, self.registry):
             claim.status = S.VERIFIED
-        claim.explanation = answer_checker.explain(claim, full, self.registry)
+        close = [source for (_, source, _), shows in judged if shows == Shows.PART]
+        claim.explanation = answer_checker.explain(claim, full, self.registry, close)
 
     def _save(self) -> None:
         self.on_save(self.result)
