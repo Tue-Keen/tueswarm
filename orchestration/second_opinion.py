@@ -12,7 +12,7 @@ from agents.base import AgentReplyError, AgentSpec
 from agents.fact_checker import Pair
 from config.settings import Settings
 from models.claim import Claim, ClaimCategory, Evidence, VerificationStatus
-from models.opinion import CheckedLink, Opinion, Shows
+from models.opinion import CheckedLink, Correction, Opinion, Shows
 from models.report import ResearchResult
 from models.research import NO_QUESTION, Depth, ResearchRequest, Stage, Subtask, Verdict
 from orchestration.agent_manager import AgentManager
@@ -21,7 +21,7 @@ from orchestration.state_manager import RunGuard, StateManager
 from reports.opinion import render_opinion
 from tools.answer_text import split_answer
 from tools.citation_manager import SourceRegistry
-from tools.passages import best_passages
+from tools.passages import best_passages, split_passages
 from tools.source_evaluator import evaluate, search_terms
 
 log = logging.getLogger("tueswarm.opinion")
@@ -318,16 +318,46 @@ class SecondOpinionWorkflow:
                     quotes.setdefault((new.id, source), passage)
         except AgentReplyError as error:
             self.state.warn(f"Some contradicted statements were not corrected: {error}")
+        settled = {c.id: answer_checker.settle(c, found.get(c.id, []), self.registry) for c in wrong}
+        backed = self._backed([(c, settled[c.id]) for c in wrong if settled[c.id]])
         for claim in wrong:
-            if correction := answer_checker.settle(claim, found.get(claim.id, []), self.registry):
-                self.opinion.corrections[claim.id] = correction
-                claim.explanation = answer_checker.explain_correction(correction)
+            if correction := settled[claim.id]:
+                if others := backed.get(claim.id):
+                    claim.status = VerificationStatus.PARTIALLY_VERIFIED
+                    claim.explanation = answer_checker.explain_disagreement(correction, [e.source_id for e in others])
+                    claim.evidence += self.registry.check_evidence(others)[0]
+                else:
+                    self.opinion.corrections[claim.id] = correction
+                    claim.explanation = answer_checker.explain_correction(correction)
                 # The passages that say what is right are better evidence than those that made the judge doubt.
                 shown = [
                     Evidence(source_id=i, quote=quotes[claim.id, i], stance="contradicts")
                     for i in correction.source_ids
                 ]
                 claim.evidence = claim.located_evidence("supports") + self.registry.check_evidence(shown)[0]
+
+    def _backed(self, corrected: list[tuple[Claim, Correction]]) -> dict[str, list[Evidence]]:
+        """Passages in other pages that were read and give the very number that is about to be called wrong."""
+        pairs: list[Pair] = []
+        for claim, correction in corrected:
+            sources = [s for s in self.registry.all() if s.content and s.id not in correction.source_ids]
+            fitting = [
+                (claim, source.id, passage)
+                for source in sources
+                for passage in split_passages(source.content)
+                if answer_checker.gives(claim, correction.wrong, passage)
+            ]
+            pairs += fitting[:MOST_PASSAGES]
+        backed: dict[str, list[Evidence]] = {}
+        try:
+            for batch, item in self._asked(answer_checker.JUDGE, pairs):
+                claim, source, passage = pair = batch[item.pair - 1]
+                if answer_checker.agrees(item.shows, pair):
+                    evidence = Evidence(source_id=source, quote=passage, stance="supports")
+                    backed.setdefault(claim.id, []).append(evidence)
+        except AgentReplyError as error:
+            self.state.warn(f"Some corrections were not compared with the other sources: {error}")
+        return backed
 
     def _asked(self, agent: AgentSpec, pairs: list[Pair]) -> Iterator[tuple[list[Pair], Any]]:
         """Each usable answer of an agent about numbered pairs, with the pairs it was asked about."""

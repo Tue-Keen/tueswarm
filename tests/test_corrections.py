@@ -6,11 +6,12 @@ import re
 
 import pytest
 
-from agents.answer_checker import holds, replaced, says, settle
+from agents.answer_checker import agrees, gives, holds, replaced, says, settle
 from evals.score import KEY, corrections, table
 from models.claim import Claim, Evidence
 from models.opinion import Correction, Opinion
 from models.source import Source
+from orchestration.second_opinion import SecondOpinionWorkflow
 from reports.opinion import corrected_text
 from tests.test_dashboard import open_page, text  # noqa: F401
 from tests.test_second_opinion import GOOD, check, service, world  # noqa: F401
@@ -187,3 +188,54 @@ def test_corrections_are_scored_with_the_key():
     results = {"answers": {"history": {"marks": {}, "links": {}} | saved}}
     assert [c.split(":")[0] for c in corrections(results)] == ["Right", "To read", "Wrong"]
     assert "Corrections:" in table(results)
+
+
+BRIDGE = "The Brooklyn Bridge's total length is 5,989 feet (1,825 meters), and its central span measures 1,595.5 feet."
+ONE = "The Brooklyn Bridge, one of the oldest suspension bridges, stretches 5,989 feet over the East River."
+OTHER = "The Department of Transportation gives the total length of the bridge and its approaches as 6,016 feet."
+
+
+@pytest.mark.parametrize(
+    ("claim", "wrong", "passage", "expected"),
+    [
+        (BRIDGE, "5,989 feet (1,825 meters)", ONE, True),  # Two real pages, of which only one was believed
+        (BRIDGE, "5,989 feet (1,825 meters)", OTHER, False),
+        (BRIDGE, "5,989 feet (1,825 meters)", "The mountain is 5,989 feet high.", False),
+        (TITANIC, "1915", "It is a myth that the Titanic sank in the Atlantic in 1915.", False),
+        ("Sydney is the capital of Australia", "Sydney", "Sydney is the capital of Australia.", False),
+    ],
+)
+def test_a_page_that_gives_the_number_called_wrong(claim, wrong, passage, expected):
+    assert gives(Claim(text=claim), wrong, passage) == expected
+
+
+def test_the_judge_must_see_it_too():
+    pair = (Claim(text=BRIDGE), "S3", ONE)
+    assert agrees("part", pair) and not agrees("nothing", pair) and not agrees("contradicts", pair)
+
+
+@pytest.mark.parametrize(("seen", "status"), [("part", "PARTIALLY_VERIFIED"), ("nothing", "CONTRADICTED")])
+def test_nothing_is_corrected_when_sources_disagree(service, model, monkeypatch, seen, status):  # noqa: F811
+    """Another page that was read gives the 55% that the first page contradicts."""
+    first, says_55 = model.replies["Fact Checking Agent"], "In 2019, 55% of commuters in Norland cycled to work."
+
+    def judge(prompt: str, call: int) -> dict:
+        pairs = re.findall(r"Pair (\d+)\. Claim: (.*)\nSource: .*\nPassage: (.*)", prompt)
+        backing = [{"pair": int(n), "shows": seen} for n, c, p in pairs if "55%" in c and "55%" in p]
+        return {"answers": backing} if backing else first(prompt, call)
+
+    find = SecondOpinionWorkflow._backed
+
+    def with_another_page(self, corrected):
+        page = Source(url="https://other.example/a", title="Other page", content=says_55, content_status="full_text")
+        self.registry.add(page)
+        return find(self, corrected)
+
+    model.replies["Fact Checking Agent"] = judge
+    monkeypatch.setattr(SecondOpinionWorkflow, "_backed", with_another_page)
+    _, result = check(service)
+    claim = result.claims[1]
+    assert claim.status == status
+    assert ("C2" in result.opinion.corrections) == (seen == "nothing")
+    assert ("Sources disagree" in claim.explanation) == (seen == "part")
+    assert {e.stance for e in claim.evidence} == ({"supports", "contradicts"} if seen == "part" else {"contradicts"})
