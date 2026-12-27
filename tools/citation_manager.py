@@ -11,6 +11,7 @@ import re
 import threading
 import unicodedata
 from collections.abc import Iterable
+from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from models.claim import Claim, Evidence
@@ -123,7 +124,8 @@ class SourceRegistry:
         """Add a source. Returns (stored source, whether it is new); (None, False) when full."""
         source.content, flags = sanitise_content(source.content)
         source.injection_flags = sorted({*source.injection_flags, *flags})
-        source.title = sanitise_content(source.title)[0] or source.url
+        source.title = _one_line(sanitise_content(source.title)[0]) or source.url
+        source.published_at = _iso_date(source.published_at)
         source.publisher = sanitise_content(source.publisher)[0]
         source.author = sanitise_content(source.author)[0] if source.author else None
         keys = self._keys_for(source)
@@ -207,10 +209,30 @@ class SourceRegistry:
         return origins
 
 
+def _one_line(title: str, most: int = 200) -> str:
+    """Social sites give a whole post as the title."""
+    title = " ".join(title.split())
+    return title if len(title) <= most else f"{title[:most].rsplit(' ', 1)[0]}\u2026"
+
+
+def _iso_date(value: str | None) -> str | None:
+    """Some search results give "Mon, 30 Oct 2023 07:28:00 GMT" instead of 2023-10-30."""
+    if not value or value[:4].isdigit():
+        return value
+    try:
+        return parsedate_to_datetime(value).date().isoformat()
+    except ValueError:
+        return value
+
+
 def _same_title(a: str, b: str) -> bool:
-    """One title within the other. Short ones are too common to mean the same work."""
+    """One title within the other. Short ones are too common to mean the same work.
+
+    So are questions: many sites call their own page "How high is Mount Everest?"
+    """
     shorter, longer = sorted((a, b), key=len)
-    return len(shorter.split()) >= 5 and shorter in longer
+    asked = re.match(r" (?:how|what|when|where|which|who|why|is|are|can|did|do|does) ", shorter)
+    return len(shorter.split()) >= (9 if asked else 5) and shorter in longer
 
 
 def cited_ids(text: str) -> list[str]:

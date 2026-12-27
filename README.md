@@ -25,6 +25,33 @@ Language models invent sources, quotes and numbers. Here, plain code checks for 
 
 This does not make reports infallible. See [Limitations](#limitations).
 
+## Second opinion: check an answer from any AI
+
+Paste an answer from ChatGPT, Gemini, Claude or any other AI under **Check an answer**. tueswarm then:
+
+1. **Opens every link** in it, and says which pages do not exist, and which do not say what the answer says.
+2. **Looks for other sources** for each statement, so that the check does not rest on the answer's own links.
+3. **Marks each statement** as confirmed, partly confirmed, contradicted, or without support, with the source's own words.
+
+![A checked answer](docs/images/second-opinion.png)
+
+One agent lists the statements, and another compares them with passages. Code takes the answer apart, opens the links,
+finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
+overall score, because it would say more than is known.
+
+**Tried on 26 December 2026** with Gemma 4 E4B in LM Studio: three short answers on general knowledge, written by an AI
+with mistakes put in on purpose, 24 statements in all. Each took 7 to 9 minutes.
+
+| | Confirmed | Partly confirmed | No support found | Contradicted |
+|---|---|---|---|---|
+| 16 true statements | 12 | 4 | 0 | 0 |
+| 8 false statements | 0 | 1 | 1 | 6 |
+
+All 3 invented links were found, and so were both links to a page about something else. One of the answers was used to
+improve the check, so its 8 statements are not a fair test. The false statement that was partly confirmed ("humans use only
+10 percent of their brains") led to a fix. Checked again after it, that answer gave "no support found" for this statement,
+and one true statement went from confirmed to partly confirmed. This is a small trial, not a measure of accuracy.
+
 ## How it works
 
 ```mermaid
@@ -161,6 +188,8 @@ curl -X POST http://localhost:8000/api/v1/research \
 | Request | Purpose |
 |---|---|
 | `POST /api/v1/research` | Start a run; returns its id |
+| `POST /api/v1/research/check` | Check an answer: `{"answer": "..."}`, and `question` if you like; returns the run's id |
+| `GET /api/v1/research/{id}/opinion` | The checked links, and which statement is in which sentence |
 | `GET /api/v1/research` | List runs |
 | `GET /api/v1/research/{id}` | Status and live progress |
 | `GET /api/v1/research/{id}/report?format=md` | Download as `md`, `pdf` or `json` |
@@ -179,7 +208,7 @@ All settings are described in [.env.example](.env.example). The most useful:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `MAX_RESEARCH_SOURCES` | 20 | Most sources one run may use |
+| `MAX_RESEARCH_SOURCES` | 20 | Most sources one research run may use. A second opinion looks for up to 3 for each statement |
 | `QUALITY_THRESHOLD` | 85 | Score a report must reach |
 | `MAX_REVISION_LOOPS` | 2 | Revisions before the best version is kept |
 | `MAX_LLM_CALLS_PER_RUN` | 60 | Hard stop on agent model calls |

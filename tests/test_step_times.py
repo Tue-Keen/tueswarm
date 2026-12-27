@@ -19,7 +19,10 @@ def test_a_run_records_the_time_of_every_step_and_agent(make_service, request_, 
     run_id = service.run_now(request_)
     took = time.monotonic() - started
     progress = service.repository.summary(run_id).progress
-    assert set(progress.stage_seconds) == set(Stage) - {Stage.QUEUED, Stage.REVISING, Stage.DONE}
+    # The second line is only for a second opinion.
+    other = {Stage.QUEUED, Stage.REVISING, Stage.DONE}
+    other |= {Stage.CHECKING_LINKS, Stage.READING_ANSWER}
+    assert set(progress.stage_seconds) == set(Stage) - other
     # The last step has two calls, one after the other. Sleeping may end slightly early.
     assert progress.stage_seconds[Stage.WRITING_AND_REVIEW] > 0.18
     assert sum(progress.stage_seconds.values()) <= took + 0.01

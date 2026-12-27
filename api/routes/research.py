@@ -6,13 +6,14 @@ from enum import StrEnum
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.auth import Service
 from database.repository import AgentRecord, RunSummary
 from models.claim import Claim, VerificationStatus
+from models.opinion import Opinion
 from models.report import ReportVersion
-from models.research import ResearchRequest
+from models.research import Depth, ResearchRequest, request_to_check
 from models.source import Source
 from services.research_service import Comparison
 
@@ -33,6 +34,28 @@ class ExportFormat(StrEnum):
 def start(request: ResearchRequest, service: Service) -> Started:
     """Start a run. Poll GET /research/{id} for progress."""
     return Started(id=service.start(request))
+
+
+class AnswerToCheck(BaseModel):
+    answer: str = Field(min_length=20, max_length=15_000)
+    question: str = Field("", max_length=2000, description="The question the answer was given to, if you have it")
+    depth: Depth = Depth.STANDARD
+
+
+@router.post("/check", status_code=202)
+def check(body: AnswerToCheck, service: Service) -> Started:
+    """Get a second opinion on an answer that an AI gave. Its report shows which statements hold up."""
+    question = body.question.strip()
+    return Started(id=service.start(request_to_check(body.answer, question, body.depth)))
+
+
+@router.get("/{run_id}/opinion")
+def opinion(run_id: str, service: Service) -> Opinion:
+    """The checked links, and which statement (see /claims) stands in which sentence."""
+    found = service.repository.load_result(run_id).opinion
+    if found is None:
+        raise HTTPException(404, "This run is not a second opinion")
+    return found
 
 
 @router.get("")

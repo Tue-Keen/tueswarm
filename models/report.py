@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from models.claim import Claim
+from models.opinion import Opinion
 from models.research import (
     AcademicFindings,
     AgentOutput,
@@ -115,6 +116,7 @@ class ResearchResult(BaseModel):
     open_questions: list[str] = Field(default_factory=list)
     versions: list[ReportVersion] = Field(default_factory=list)
     queries: list[str] = Field(default_factory=list)
+    opinion: Opinion | None = None
     # Finished steps, so that an interrupted run can continue after them.
     completed: list[str] = Field(default_factory=list)
 

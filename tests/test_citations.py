@@ -265,3 +265,17 @@ def test_a_paper_and_a_page_about_it_are_one_origin(registry):
     evidence = [Evidence(source_id=f"S{n}", quote="x") for n in (1, 2, 3)]
     assert len(registry.independent_origins(evidence[:2])) == 1
     assert len(registry.independent_origins(evidence)) == 2
+
+
+def test_pages_with_the_same_question_as_title_are_independent(registry):
+    urls = ("https://a.example/1", "https://b.example/2")
+    for url, title in zip(urls, ("How high is Mount Everest?", "How High Is Mount Everest? 8,849 m"), strict=True):
+        registry.add(make_source(url, "Mount Everest is 8,849 m high.", title=title))
+    evidence = [Evidence(source_id=s, quote="x") for s in ("S1", "S2")]
+    assert len(registry.independent_origins(evidence)) == 2
+
+
+def test_titles_and_dates_are_tidied(registry):
+    source = make_source(title="A post\n\n" + "word " * 100, published_at="Mon, 30 Oct 2023 07:28:00 GMT")
+    stored, _ = registry.add(source)
+    assert "\n" not in stored.title and len(stored.title) <= 201 and stored.published_at == "2023-10-30"

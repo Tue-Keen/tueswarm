@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from models.base import AgentOutput, Category
 from models.claim import ClaimCategory, Evidence, VerificationStatus
 from models.source import SourceType
 
@@ -39,6 +41,9 @@ DEPTH_PROFILES = {
 }
 
 
+NO_QUESTION = "Which parts of this answer hold up?"
+
+
 class ResearchRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -48,6 +53,18 @@ class ResearchRequest(BaseModel):
     preferred_source_types: list[SourceType] = Field(default_factory=list, max_length=5)
     max_sources: int = Field(12, ge=1, le=100)
     report_length: Literal["short", "medium", "long"] = "medium"
+    # Set for a second opinion: the answer to check, instead of a question to research.
+    answer: str = Field("", max_length=15_000)
+
+
+def request_to_check(answer: str, question: str = "", depth: Depth = Depth.STANDARD) -> ResearchRequest:
+    """A request for a second opinion on an answer, optionally with the question it was given to."""
+    # Shown as the title of the run, so without Markdown marks and addresses.
+    start = (question or answer)[:1000]
+    plain = re.sub(r"\]\([^()]*\)|https?://\S+|(?m:^[ \t]*(?:#+|[-*>]|\d+\.)\s)|[*`\[]", "", start)
+    words = " ".join(plain.split())
+    topic = words if len(words) <= 90 else f"{words[:90].rsplit(' ', 1)[0]}\u2026"
+    return ResearchRequest(topic=topic.ljust(3, "."), question=question or NO_QUESTION, answer=answer, depth=depth)
 
 
 class RunStatus(StrEnum):
@@ -64,6 +81,8 @@ class RunStatus(StrEnum):
 
 class Stage(StrEnum):
     QUEUED = "queued"
+    CHECKING_LINKS = "checking_links"
+    READING_ANSWER = "reading_answer"
     PLANNING = "planning"
     GATHERING = "gathering"
     RESEARCHING = "researching"
@@ -116,21 +135,6 @@ class RunProgress(BaseModel):
 # --- Agent output schemas -------------------------------------------------------------------
 
 
-class AgentOutput(BaseModel):
-    """Base for model replies: unknown keys are ignored, nulls fall back to defaults."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    @field_validator("*", mode="before")
-    @classmethod
-    def _null_to_default(cls, value, info):
-        if value is None:
-            field = cls.model_fields[info.field_name]
-            if not field.is_required():
-                return field.get_default(call_default_factory=True)
-        return value
-
-
 ResearchAgentKey = Literal["primary", "academic", "data"]
 
 
@@ -138,14 +142,6 @@ class Subtask(AgentOutput):
     agent: ResearchAgentKey = "primary"
     question: str
     search_queries: list[str] = Field(default_factory=list)
-
-
-def _known_category(value):
-    """A label the model made up means only that no special category was chosen."""
-    return value if value in set(ClaimCategory) else ClaimCategory.GENERAL
-
-
-Category = Annotated[ClaimCategory, BeforeValidator(_known_category)]
 
 
 class ResearchPlan(AgentOutput):

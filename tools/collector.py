@@ -12,10 +12,11 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from urllib.parse import urlsplit
 
+from models.opinion import LinkState
 from models.research import Subtask
 from models.source import ContentStatus, Source, SourceType
 from tools.academic_search import AcademicSearch
-from tools.citation_manager import SourceRegistry
+from tools.citation_manager import SourceRegistry, site_of
 from tools.http_client import FetchError
 from tools.passages import relevant_excerpt, stem
 from tools.safety import wrap_untrusted
@@ -51,6 +52,7 @@ class Collector:
         self.should_stop = should_stop
         self.topic = topic
         self.queries: list[str] = []
+        self.skipped_sites: frozenset[str] = frozenset()
         self._web_refused = False
 
     def collect(
@@ -83,6 +85,7 @@ class Collector:
         candidates: list[SearchHit | Source] = []
         for rank in range(max(map(len, batches), default=0)):
             candidates.extend(batch[rank] for batch in batches if rank < len(batch))
+        candidates = [c for c in candidates if site_of(c.url) not in self.skipped_sites]
         candidates.sort(key=lambda item: (self._preference(item), -self._relevance(item)))
 
         new: list[Source] = []
@@ -109,6 +112,28 @@ class Collector:
                     new.append(stored)
                     self.on_source(len(self.registry))
         return new
+
+    def read_links(self, urls: list[str]) -> list[tuple[str, Source | None, LinkState, str]]:
+        """Open given addresses. Returns (address, stored source, state, a note for the reader) for each."""
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            pages = {url: pool.submit(self._read, url) for url in urls}
+        self.should_stop()
+        found = []
+        for url in urls:
+            problem = _link_problem(url, pages[url])
+            if problem:
+                found.append((url, None, *problem))
+                continue
+            source = self._load(SearchHit(title=url, url=url), pages[url])
+            source.found_by = "link in the answer"
+            stored, _ = self.registry.add(source)
+            found.append((url, stored, LinkState.READ, ""))
+            self.on_source(len(self.registry))
+        if urls and all(note == NO_SITE for _, _, _, note in found):
+            # More likely a computer without a connection than an answer with only made-up sites.
+            self.on_warning("None of the links' sites could be found. Check the internet connection.")
+            return [(url, None, LinkState.UNREAD, NO_SITE) for url in urls]
+        return found
 
     def _to_read(self, item: SearchHit | Source) -> str | None:
         """The address to read for a result. A paper's is its open-access copy, if there is one."""
@@ -242,6 +267,30 @@ class Collector:
         paper.content_status = ContentStatus.FULL_TEXT
         paper.injection_flags = page.injection_flags
         return paper
+
+
+NO_SITE = "No site was found at this address."
+_GONE = re.compile(r"^\W*(?:error )?404\b|\bpage (?:not found|cannot be found|does not exist)\b", re.IGNORECASE)
+
+
+def _link_problem(url: str, reading: Future[PageContent]) -> tuple[LinkState, str] | None:
+    """Why a link gave no page. "Missing" is only for pages that are really not there."""
+    try:
+        page = reading.result()
+    except FetchError as error:
+        if error.status in (404, 410):
+            if urlsplit(url).hostname == "doi.org":
+                return LinkState.MISSING, "This DOI is not registered."
+            return LinkState.MISSING, "The site says that this page does not exist."
+        if "Could not resolve" in str(error):
+            return LinkState.MISSING, NO_SITE
+        return LinkState.UNREAD, f"It could not be read, which says nothing about whether it is real: {error}"
+    if _GONE.search(page.title):
+        return LinkState.MISSING, "The site says that this page does not exist."
+    asked, got = urlsplit(url), urlsplit(page.url)
+    if asked.path.strip("/") and not got.path.strip("/") and not got.query:
+        return LinkState.MISSING, "The link leads to the site's home page instead of the page it names."
+    return None
 
 
 def spell_out(text: str, topic: str) -> str:
