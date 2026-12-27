@@ -36,6 +36,8 @@ Paste an answer from ChatGPT, Gemini, Claude or any other AI under **Check an an
 3. **Marks each statement** as confirmed, partly confirmed, contradicted, or without support, with the source's own words.
 4. **Says what is right instead**, such as "1912", not "1915", and gives you a corrected copy of the answer.
 
+You see the links within seconds, and each group of statements as soon as it has been judged.
+
 ![A checked answer](docs/images/second-opinion.png)
 
 One agent lists the statements, and another compares them with passages. Code takes the answer apart, opens the links,

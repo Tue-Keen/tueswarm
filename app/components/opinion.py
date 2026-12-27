@@ -95,6 +95,9 @@ def render_form(service: ResearchService, go: Callable[..., None]) -> None:
         st.rerun()
 
 
+WAITING = Claim.model_fields["explanation"].default
+
+
 def render(service: ResearchService, run: RunSummary, go: Callable[..., None]) -> None:
     result = service.repository.load_result(run.id)
     if result.opinion is None or not result.opinion.markdown:
@@ -123,6 +126,23 @@ def render(service: ResearchService, run: RunSummary, go: Callable[..., None]) -
         if run.progress.stage_seconds or run.progress.agent_use:
             times(run.progress)
         agent_work(service, run.id)
+
+
+def render_so_far(result: ResearchResult) -> None:
+    """What a running check has found: the links first, then each statement when it has been judged."""
+    if result.opinion is None:
+        return
+    done = result.model_copy(update={"claims": [c for c in result.claims if c.explanation != WAITING]})
+    missing = [k for k in result.opinion.links if k.state == LinkState.MISSING]
+    if missing:
+        st.error("These links do not exist:\n" + "\n".join(f"- {literal(k.url)}. {k.note}" for k in missing))
+    if result.claims:
+        st.markdown(f"**Statements judged so far: {len(done.claims)} of {len(result.claims)}**")
+    if done.claims:
+        _statements(done)
+    if result.opinion.links:
+        with st.expander(f"Links ({len(result.opinion.links)})", expanded=not done.claims):
+            _links(result)
 
 
 def _headline(service: ResearchService, run: RunSummary, result: ResearchResult) -> None:
