@@ -123,7 +123,7 @@ def _reversed(claim: str, said: str) -> bool:
     """
     if bool(_NOT.search(claim)) == bool(_NOT.search(said)):
         return False
-    whole = set(terms(said))
+    whole = set(terms(re.sub(r"(?i)\b(?:do|does|did|can)\b", " ", _NOT.sub(" ", said))))
     return bool(_NOT.search(claim)) or len(whole & set(terms(claim))) >= 0.8 * len(whole)
 
 
