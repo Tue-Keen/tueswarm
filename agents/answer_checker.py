@@ -429,6 +429,31 @@ def settle(claim: Claim, found: list[tuple[str, str, str]], registry: SourceRegi
     return Correction(wrong=wrong, right=right, source_ids=ids)
 
 
+def gives(claim: Claim, wrong: str, passage: str) -> bool:
+    """Whether a passage gives the number that other sources call wrong, about the same thing and as a fact."""
+    number = without_conversion(wrong)
+    about = set(terms(claim.text)) - set(terms(wrong))
+    return bool(values_in(number)) and any(
+        says(sentence, number)
+        and len(about & set(terms(sentence))) >= min(2, len(about))
+        and not _MYTH.search(sentence)
+        for sentence in sentences(passage)
+    )
+
+
+def agrees(answer: str, pair: Pair) -> bool:
+    """Whether the judge sees a statement, or a part of it, in a passage that gives its number."""
+    return cautious(answer, pair) in (Shows.ALL, Shows.PART) and not suspicious(answer, pair)
+
+
+def explain_disagreement(correction: Correction, source_ids: Sequence[str]) -> str:
+    one, other = ", ".join(dict.fromkeys(source_ids)), ", ".join(correction.source_ids)
+    return (
+        f"Sources disagree: [{one}] says \u201c{without_conversion(correction.wrong)}\u201d, [{other}] says "
+        f"\u201c{correction.right}\u201d. They may count differently, so read the words below."
+    )
+
+
 def explain_correction(correction: Correction) -> str:
     ids = correction.source_ids
     who = "A source says" if len(ids) == 1 else f"{len(ids)} sources say"
