@@ -12,12 +12,13 @@ chrome.action.onClicked.addListener((tab) => start(tab, 0, ""));
 
 async function start(tab, frame, plain) {
   let text = "";
+  let hidden = 0;
   try {
     const [found] = await chrome.scripting.executeScript({
       target: { tabId: tab.id, frameIds: [frame] },
       func: selectionWithLinks,
     });
-    text = found?.result ?? "";
+    ({ text = "", hidden = 0 } = found?.result ?? {});
   } catch {
     // Some pages allow no scripts, such as the browser's own PDF viewer. Then the bare words have to do.
   }
@@ -26,6 +27,8 @@ async function start(tab, frame, plain) {
   if (text.length > MOST) {
     text = text.slice(0, MOST);
     notice(tab.id, "cut", `Only the first ${MOST.toLocaleString("en")} characters were taken.`);
+  } else if (hidden) {
+    notice(tab.id, "!", `${hidden} source labels hide their address here. Ask the AI to write its links out.`);
   }
   // Only in memory, and only until it is in the box.
   await chrome.storage.session.set({ answer: text });

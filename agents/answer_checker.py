@@ -11,7 +11,7 @@ from models.claim import HIGH_STAKES, Claim, ClaimCategory, Evidence, Verificati
 from models.opinion import AnswerClaims, AnswerSentence, ClashOutput, Correction, ReplacementOutput, Shows
 from models.research import PairOutput
 from models.source import ContentStatus
-from tools.answer_text import find_once, readable
+from tools.answer_text import find_once, spoken
 from tools.citation_manager import SourceRegistry
 from tools.numbers import amounts_in, matches, measures_in, other_amount, values_in, wrong_unit
 from tools.passages import sentences, stem, terms
@@ -104,7 +104,7 @@ def pairs_task(pairs: list[Pair], registry: SourceRegistry) -> str:
 
 
 def reading_task(parts: list[AnswerSentence], question: str, most: int) -> str:
-    lines = "\n".join(f"{s.number}. {readable(s.text)}" for s in parts if not s.is_reference)
+    lines = "\n".join(f"{s.number}. {spoken(s)}" for s in parts if not s.is_reference and not s.is_table_head)
     asked = f"The question that was asked: {question}\n\n" if question else ""
     return f"{asked}Give at most {most} statements, the most important first.\n\n" + wrap_untrusted(
         [("The answer, one numbered sentence per line", lines)]
@@ -118,7 +118,7 @@ def claims_from(
 
     Also returns how many usable statements were left out because there were more than ``most``.
     """
-    texts = {s.number: readable(s.text) for s in parts if not s.is_reference}
+    texts = {s.number: spoken(s) for s in parts if not s.is_reference and not s.is_table_head}
     everything = " ".join(texts.values())
     kept: list[tuple[Claim, int, str]] = []
     for item in output.claims:

@@ -224,6 +224,9 @@ To add it, once:
 2. Turn on **Developer mode**.
 3. Choose **Load unpacked**, and select the `extension` folder inside the tueswarm folder.
 
+Some sources in ChatGPT are small labels that show their address only after a click. The extension cannot read those, and
+marks its button with "!". Ask the AI to "put a link right after each fact", then check that answer.
+
 It reads only what you selected, only when you ask, and hands it only to `http://localhost:8501` on your own computer. If
 tueswarm is not running, it waits until you have started it.
 
