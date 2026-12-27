@@ -343,7 +343,7 @@ def test_pages(service, open_page):  # noqa: F811
     shown = text(page)
     for expected in ("Confirmed", "Contradicted", "These links do not exist", "may not back up", "Link does not exist"):
         assert expected in shown
-    assert "Second opinion on an answer" in text(open_page(service))
+    assert "Checked answer" in text(open_page(service))
 
 
 def test_the_form_starts_a_check(service, open_page):  # noqa: F811

@@ -35,8 +35,9 @@ def text(page: AppTest) -> str:
 
 
 def test_empty_home_and_setup_problems(make_service, open_page):
-    page = open_page(make_service(openai_model=""))
-    assert "No research yet" in text(page) and "OPENAI_MODEL is not set" in text(page)
+    service = make_service(openai_model="")
+    assert "OPENAI_MODEL is not set" in text(open_page(service))
+    assert "Nothing here yet" in text(open_page(service, view="history"))
 
 
 def test_results_page(make_service, open_page, request_):
@@ -163,7 +164,7 @@ def test_history_search_reaches_old_runs(make_service, open_page, request_):
     service.repository.create(request_.model_copy(update={"topic": "100% of lighthouses"}))
     for number in range(25):
         service.repository.create(request_.model_copy(update={"topic": f"Topic {number}"}))
-    page = open_page(service)
+    page = open_page(service, view="history")
     assert "lighthouses" not in text(page)
     page.text_input[0].input("100% OF light").run()
     assert "lighthouses" in text(page) and "Topic 1" not in text(page)

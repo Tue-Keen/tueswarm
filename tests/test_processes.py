@@ -168,13 +168,17 @@ def test_dashboard_in_a_browser(launch, stand_ins):
         smoke.slow(stand_ins)
         page.get_by_role("button", name="Resume").click()
         see(page.get_by_text("Completed").first).to_be_visible()
+        page.get_by_role("button", name="Download").click()
         for button, beginning in (("Markdown", b"# Cycling to work"), ("PDF", b"%PDF"), ("All data (JSON)", b"{")):
             with page.expect_download() as download:
                 page.get_by_role("button", name=button).click()
             assert Path(download.value.path()).read_bytes().startswith(beginning)
 
         # Deleting.
+        page.keyboard.press("Escape")
         page.get_by_role("button", name="Delete", exact=True).click()
         page.get_by_role("button", name="Delete permanently").click()
-        see(page.get_by_text("No research yet")).to_be_visible()
+        see(page.get_by_role("heading", name="Check what an AI told you")).to_be_visible()
+        page.get_by_role("button", name="History").click()
+        see(page.get_by_text("Nothing here yet")).to_be_visible()
         browser.close()

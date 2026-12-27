@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 
 import streamlit as st
 from pydantic import ValidationError
+from streamlit.delta_generator import DeltaGenerator
 
+from app.components import look
 from app.components.common import literal
 from app.components.results import agent_work, delete_button, source_table, times
 from database.repository import RunSummary
 from models.claim import Claim
-from models.opinion import LinkState, Shows
+from models.opinion import AnswerSentence, LinkState, Opinion, Shows
 from models.report import ResearchResult
 from models.research import NO_QUESTION, Depth, ResearchRequest, request_to_check
 from orchestration.second_opinion import STATEMENTS
@@ -29,7 +32,7 @@ from reports.opinion import (
     unfit_links,
 )
 from services.research_service import NotConfigured, QueueFull, ResearchService
-from tools.answer_text import readable
+from tools.answer_text import readable, replace_once
 from tools.citation_manager import link_citations
 
 COLOUR = {
@@ -57,19 +60,34 @@ def prefill(request: ResearchRequest) -> None:
 
 def render_form(service: ResearchService, go: Callable[..., None]) -> None:
     settings = service.settings
-    st.title("Check an answer")
-    st.write(
-        "Paste an answer from any AI, with its links. tueswarm opens the links, looks for other sources, "
-        "and marks which statements hold up."
-    )
-    ready = not settings.problems()
+    st.title("Check what an AI told you")
+    paper, example = st.columns([5, 3], gap="large")
+    with example:
+        _example()
+    with paper:
+        st.write(
+            "Paste an answer from any AI, with its links. tueswarm opens the links, looks for other sources, "
+            "and marks which statements hold up."
+        )
+        _form(service, go, ready=not settings.problems())
+
+
+def _example() -> None:
+    st.markdown("**What you get back**")
+    st.markdown("The Titanic sank in ~~1915~~ :blue[**1912**]. :red-badge[:material/close: Contradicted]")
+    look.quote("RMS Titanic was a British ocean liner that sank in the early hours of 15 April 1912")
+    st.caption("From Wikipedia. Each verdict comes with the words it rests on, so you can check it yourself.")
+
+
+def _form(service: ResearchService, go: Callable[..., None], ready: bool) -> None:
+    settings = service.settings
     if not ready:
         st.warning("Checking cannot start until the problems listed under System status are fixed.")
     depths = list(Depth)[: list(Depth).index(Depth(settings.max_research_depth)) + 1]
     if st.session_state.get("check_depth") not in depths:
         st.session_state["check_depth"] = depths[min(1, len(depths) - 1)]
     with st.form("check-answer"):
-        answer = st.text_area("The answer", key="check_answer", max_chars=15_000, height=280)
+        answer = st.text_area("The answer", key="check_answer", max_chars=15_000, height=240, placeholder=PASTE)
         question = st.text_input("The question you asked (optional)", key="check_question", max_chars=2000)
         depth = st.selectbox(
             "How much to check",
@@ -95,16 +113,21 @@ def render_form(service: ResearchService, go: Callable[..., None]) -> None:
         st.rerun()
 
 
+PASTE = "Paste the whole answer here, links included"
 WAITING = Claim.model_fields["explanation"].default
 
 
-def render(service: ResearchService, run: RunSummary, go: Callable[..., None]) -> None:
+def render(service: ResearchService, run: RunSummary, go: Callable[..., None], actions: DeltaGenerator) -> None:
     result = service.repository.load_result(run.id)
     if result.opinion is None or not result.opinion.markdown:
         st.info("This check did not finish.")
-        delete_button(service, run, go)
+        with actions:
+            delete_button(service, run, go)
     else:
-        _headline(service, run, result)
+        _headline(result)
+        with actions:
+            _downloads(service, run, result)
+            delete_button(service, run, go=None)
     if run.progress.warnings:
         with st.expander(f"Warnings from this run ({len(run.progress.warnings)})"):
             for warning in run.progress.warnings:
@@ -145,8 +168,11 @@ def render_so_far(result: ResearchResult) -> None:
             _links(result)
 
 
-def _headline(service: ResearchService, run: RunSummary, result: ResearchResult) -> None:
-    st.markdown(f"**{headline(result)}**")
+def _headline(result: ResearchResult) -> None:
+    if result.claims:
+        look.tally(Counter(label(c) for c in result.claims))
+    # The tally has said the first sentence of the headline, unless there was nothing to count.
+    st.write(headline(result).partition(". ")[2] if result.claims else headline(result))
     missing = [k for k in result.opinion.links if k.state == LinkState.MISSING]
     if missing:
         st.error("These links do not exist:\n" + "\n".join(f"- {literal(k.url)}. {k.note}" for k in missing))
@@ -155,17 +181,17 @@ def _headline(service: ResearchService, run: RunSummary, result: ResearchResult)
         st.warning("These links may not back up the statement beside them:\n" + "\n".join(lines))
     if result.opinion.left_out:
         st.info(f"{result.opinion.left_out} less important statements were left out. A deeper check covers more.")
+
+
+def _downloads(service: ResearchService, run: RunSummary, result: ResearchResult) -> None:
     name = f"second-opinion-{run.id[:8]}"
-    cells = st.columns(4)
-    markdown = result.opinion.markdown
-    icon = ":material/download:"
-    cells[0].download_button("Markdown", markdown, f"{name}.md", "text/markdown", icon=icon, width="stretch")
-    pdf = service.export(run.id, "pdf")[0]
-    cells[1].download_button("PDF", pdf, f"{name}.pdf", "application/pdf", icon=icon, width="stretch")
-    data = result.model_dump_json(indent=2)
-    cells[2].download_button("All data (JSON)", data, f"{name}.json", "application/json", icon=icon, width="stretch")
-    with cells[3]:
-        delete_button(service, run, go=None)
+    with st.popover("Download", icon=":material/download:"):
+        pdf = service.export(run.id, "pdf")[0]
+        st.download_button("PDF", pdf, f"{name}.pdf", "application/pdf", width="stretch")
+        markdown = result.opinion.markdown
+        st.download_button("Markdown", markdown, f"{name}.md", "text/markdown", width="stretch")
+        data = result.model_dump_json(indent=2)
+        st.download_button("All data (JSON)", data, f"{name}.json", "application/json", width="stretch")
 
 
 def _badge(claim: Claim) -> str:
@@ -183,7 +209,8 @@ def _marked(result: ResearchResult) -> None:
         if missing & set(sentence.links):
             marks += " :red-badge[:material/link_off: Link does not exist]"
         gap = "\n\n" if "\n" in sentence.lead else " "
-        shown = literal(readable(sentence.text)) or literal(" ".join(sentence.links))
+        shown = _proofread(sentence, by_sentence.get(sentence.number, []), result.opinion)
+        shown = shown or literal(" ".join(sentence.links))
         text += f"{gap}{shown}{marks}"
     with st.container(border=True):
         st.markdown(text)
@@ -194,6 +221,18 @@ def _marked(result: ResearchResult) -> None:
         st.code(corrected, language=None, wrap_lines=True)
     if by_hand:
         st.caption(by_hand_note(by_hand))
+
+
+def _proofread(sentence: AnswerSentence, claims: list[Claim], opinion: Opinion) -> str:
+    """A sentence with each wrong word struck out and the right one beside it, as on a printer's proof."""
+    text = readable(sentence.text)
+    for claim in claims:
+        if found := opinion.corrections.get(claim.id):
+            # Marks that no answer contains, because literal() would escape real ones
+            changed = replace_once(text, found.wrong, f"\x01{found.wrong}\x02{found.right}\x03")
+            text = changed or text
+    text = literal(text)
+    return text.replace("\x01", "~~").replace("\x02", "~~ :blue[**").replace("\x03", "**]")
 
 
 def _statements(result: ResearchResult) -> None:
@@ -207,12 +246,10 @@ def _statements(result: ResearchResult) -> None:
             for item in claim.evidence:
                 source = sources.get(item.source_id)
                 verb = "Supports" if item.stance == "supports" else "Contradicts"
-                where = "Linked in the answer" if source and not source.for_verification else "Found by tueswarm"
+                where = "linked in the answer" if source and not source.for_verification else "found by tueswarm"
                 title = literal(source.title) if source else ""
-                st.markdown(
-                    f"**{verb}** \u00b7 {link_citations(f'[{item.source_id}]', sources)} {title} \u00b7 {where}"
-                )
-                st.text(f"\u201c{item.quote}\u201d")
+                look.quote(item.quote)
+                st.caption(f"{verb} it. {link_citations(f'[{item.source_id}]', sources)} {title}, {where}")
 
 
 def _links(result: ResearchResult) -> None:

@@ -1,31 +1,16 @@
-# tueswarm
+<h1><img src="app/static/mark.svg" width="34" alt=""> tueswarm</h1>
 
-A team of eight AI agents that researches a question, checks its own claims against the sources it
-read, and writes a cited report. It is built on the [Swarms](https://github.com/kyegomez/swarms)
-multi-agent framework.
+**Check what an AI told you.** Paste an answer from ChatGPT, Gemini, Claude or any other AI. tueswarm opens its links, looks
+for other sources, marks which statements hold up, and says what is right where they do not. It runs on your own computer.
 
-Part of [TUE, the Trusted Understanding Engine](https://github.com/Tue-Keen/tue).
+![A checked answer: wrong words are struck out, with the right ones beside them](docs/images/second-opinion.png)
 
-![Live progress of a research run](docs/images/live-progress.png)
+*An example, to show the page. [Measured results](#second-opinion-check-an-answer-from-any-ai) are below.*
 
-*The screenshots use the test suite's fictional data.*
+It can also [research a question](#research-a-question) with a team of eight AI agents, and write a cited report.
 
-## What makes it different
-
-Language models invent sources, quotes and numbers. Here, plain code checks for that:
-
-- **Sources** come only from tools that retrieved them. Agents cite ids such as `S3`; an id that is
-  not in the registry is removed.
-- **Quotes** count as evidence only if the exact words are found in the stored page text.
-- **Numbers** are matched to their source, and arithmetic is done by code. Numbers in the report
-  that match no source are flagged and cap its score.
-- **"Verified"** has minimum requirements. Health, financial, scientific, political, legal and
-  breaking-news claims need two independent sources whose text was actually read. For scientific and
-  health claims, one published systematic review is enough, and the claim is marked as resting on it.
-- **Code can lower** a claim's status or a report's score, and never raises one.
-- **Failures are shown.** An unreadable page, a failed agent or a missing review appears in the report.
-
-This does not make reports infallible. See [Limitations](#limitations).
+[Install](#install) | [Use](#use) | [Limitations](#limitations) | Part of [TUE, the Trusted Understanding
+Engine](https://github.com/Tue-Keen/tue)
 
 ## Second opinion: check an answer from any AI
 
@@ -38,8 +23,6 @@ Paste an answer from ChatGPT, Gemini, Claude or any other AI under **Check an an
 
 You see the links within seconds, and each group of statements as soon as it has been judged. On the home PC
 below, the links took 3 to 6 seconds, the first statements about 3.5 to 5 minutes, and a whole check 9 to 12 minutes.
-
-![A checked answer](docs/images/second-opinion.png)
 
 One agent lists the statements, and another compares them with passages. Code takes the answer apart, opens the links,
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
@@ -80,7 +63,29 @@ compared. The results of [earlier versions](evals/results) are kept, with the [f
 To measure your own model, or a change to the code, run `python -m evals.run evals/results/NAME.json`. It uses the model
 and search in `.env`.
 
-## How it works
+## Research a question
+
+Eight agents plan the work, read sources, check each claim against them, and write a cited report. They are built on the
+[Swarms](https://github.com/kyegomez/swarms) multi-agent framework.
+
+### What makes it different
+
+Language models invent sources, quotes and numbers. Here, plain code checks for that:
+
+- **Sources** come only from tools that retrieved them. Agents cite ids such as `S3`; an id that is
+  not in the registry is removed.
+- **Quotes** count as evidence only if the exact words are found in the stored page text.
+- **Numbers** are matched to their source, and arithmetic is done by code. Numbers in the report
+  that match no source are flagged and cap its score.
+- **"Verified"** has minimum requirements. Health, financial, scientific, political, legal and
+  breaking-news claims need two independent sources whose text was actually read. For scientific and
+  health claims, one published systematic review is enough, and the claim is marked as resting on it.
+- **Code can lower** a claim's status or a report's score, and never raises one.
+- **Failures are shown.** An unreadable page, a failed agent or a missing review appears in the report.
+
+This does not make reports infallible. See [Limitations](#limitations).
+
+### How it works
 
 ```mermaid
 flowchart TD
@@ -117,7 +122,9 @@ flowchart TD
 Claim statuses are `VERIFIED`, `PARTIALLY_VERIFIED`, `CONTRADICTED`, `UNVERIFIED` and `OUTDATED`.
 Report findings are labelled verified fact, interpretation, uncertain or unsupported.
 
-![Claims with their status and explanation](docs/images/claims.png)
+![Claims with their status and evidence](docs/images/claims.png)
+
+*This screenshot uses the test suite's fictional data.*
 
 ## Install
 

@@ -1,8 +1,68 @@
 [server]
 address = "localhost"
+# The two typefaces, so that nothing is loaded from another site
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+
+# White paper, dark ink and one blue pencil. Green, orange and red are kept for verdicts.
+[theme]
+font = "Schibsted Grotesk, system-ui, sans-serif"
+headingFont = "Schibsted Grotesk, system-ui, sans-serif"
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+headingFontSizes = ["2.4rem", "1.5rem", "1.2rem", "1.05rem", "1rem", "1rem"]
+baseRadius = "6px"
+buttonRadius = "6px"
+showWidgetBorder = true
+metricValueFontSize = "1.6rem"
+metricValueFontWeight = 600
+
+[[theme.fontFaces]]
+family = "Schibsted Grotesk"
+url = "app/static/fonts/SchibstedGrotesk.woff2"
+weight = "400 900"
+
+[[theme.fontFaces]]
+family = "Newsreader"
+url = "app/static/fonts/Newsreader.woff2"
+weight = "200 800"
+
+[theme.light]
+primaryColor = "#2447D6"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F5FA"
+textColor = "#16203A"
+linkColor = "#2447D6"
+borderColor = "#D5DCE8"
+blueColor = "#2447D6"
+blueTextColor = "#2447D6"
+greenTextColor = "#17694A"
+greenBackgroundColor = "#E2F3EA"
+orangeTextColor = "#8A5300"
+orangeBackgroundColor = "#FBEED6"
+redTextColor = "#AE2233"
+redBackgroundColor = "#FCE8EA"
+grayTextColor = "#55617A"
+grayBackgroundColor = "#ECF0F6"
+
+[theme.dark]
+primaryColor = "#5B78F5"
+backgroundColor = "#141B2D"
+secondaryBackgroundColor = "#1D263C"
+textColor = "#E9EDF6"
+linkColor = "#9DB0FF"
+borderColor = "#34405C"
+blueColor = "#9DB0FF"
+blueTextColor = "#9DB0FF"
+greenTextColor = "#7ED3A9"
+greenBackgroundColor = "#17392E"
+orangeTextColor = "#F0BC6B"
+orangeBackgroundColor = "#41311A"
+redTextColor = "#FF9AA4"
+redBackgroundColor = "#46222C"
+grayTextColor = "#AEB9CF"
+grayBackgroundColor = "#2A344D"

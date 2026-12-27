@@ -7,6 +7,7 @@ import secrets
 import streamlit as st
 
 from api.protection import RateLimiter
+from app.components import look
 from config.settings import Settings
 
 ATTEMPTS_PER_MINUTE = 5
@@ -23,7 +24,7 @@ def allowed(settings: Settings) -> bool:
     expected = settings.dashboard_password.get_secret_value()
     if not expected or st.session_state.get("signed_in"):
         return True
-    st.title("tueswarm")
+    look.brand()
     with st.form("sign_in"):
         given = st.text_input("Password", type="password")
         submitted = st.form_submit_button("Sign in", type="primary")
