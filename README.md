@@ -212,6 +212,21 @@ docker compose up --build
 
 A standard run makes about 12 model calls, plus at least 2 for each revision.
 
+### Check from any page
+
+The [extension](extension) for Chrome, Edge and similar browsers saves you the copying, and keeps the links that a normal
+copy loses. Select an answer, right-click it, and choose **Check with tueswarm**. It opens tueswarm with the answer in the
+box. You start the check yourself.
+
+To add it, once:
+
+1. Open `chrome://extensions`, or `edge://extensions` in Edge.
+2. Turn on **Developer mode**.
+3. Choose **Load unpacked**, and select the `extension` folder inside the tueswarm folder.
+
+It reads only what you selected, only when you ask, and hands it only to `http://localhost:8501` on your own computer. If
+tueswarm is not running, it waits until you have started it.
+
 ### API
 
 ```bash

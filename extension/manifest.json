@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Check with tueswarm",
+  "version": "1.0.0",
+  "description": "Select what an AI told you, right-click, and check it with tueswarm on your own computer.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Check the selected text with tueswarm",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png" }
+  },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
+  "host_permissions": ["http://localhost:8501/*"],
+  "minimum_chrome_version": "116"
+}
