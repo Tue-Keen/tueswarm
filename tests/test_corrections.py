@@ -31,6 +31,8 @@ MARATHON = "A marathon is about 26 kilometres long"
         ("Sydney is the capital of Australia", "Sydney", "Canberra", "Canberra is the capital of Australia"),
         ("Vincent van Gogh painted Guernica", "Vincent van Gogh", "Picasso", "Picasso painted Guernica"),
         ("The Louvre is in London", "London", "Paris", "The Louvre is in Paris"),
+        ("Spiders have six legs.", "six legs", "eight legs", "Spiders have eight legs."),
+        ("Dolphins are fish.", "Dolphins are fish", "Sharks are", None),
         (
             "The speed of light is about 300,000 kilometres per hour",
             "300,000 kilometres per hour",

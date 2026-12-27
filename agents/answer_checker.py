@@ -274,8 +274,10 @@ def replaced(claim: Claim, wrong: str, right: str) -> tuple[Claim, str, str] | N
     if not wrong or not right or _MARKUP.search(wrong + right) or max(len(wrong), len(right)) > 80:
         return None
     # What the claim is about must stay: "painted Guernica", or at least "Louvre" when one word is wrong.
-    kept = len(set(terms(claim.text)) - set(terms(wrong)))
-    if len(right.split()) > MOST_WORDS or kept < min(2, len(terms(wrong))) or not kept:
+    # Words on both sides do not change: "six legs" and "eight legs".
+    lost = set(terms(wrong)) - set(terms(right))
+    kept = len(set(terms(claim.text)) - lost)
+    if len(right.split()) > MOST_WORDS or kept < min(2, len(lost)) or not kept:
         return None
     place = find_once(claim.text, wrong)
     # "One" is in most passages without being an amount: "she won one of them".
