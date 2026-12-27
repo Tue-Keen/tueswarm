@@ -144,7 +144,7 @@ def _notes(text: str) -> list[int]:
 def readable(text: str) -> str:
     """A sentence as a person reads it: link text without the address, and no Markdown marks."""
     text = _MARKDOWN_LINK.sub(r"\1", text)
-    text = _BARE_LINK.sub("", text)
+    text = _BARE_LINK.sub(lambda m: m.group()[len(_trim(m.group())) :], text)
     text = _NOTE.sub("", text)
     text = re.sub(r"\*\*|__|`", "", text)
     text = re.sub(r"\(\s*\)|\[\s*\]", "", text)

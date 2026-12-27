@@ -75,6 +75,10 @@ def test_a_numbered_list_with_links_is_not_a_list_of_references():
     assert not first.is_reference and first.links == ["https://a.example"] and second.links == ["https://b.example"]
 
 
+def test_readable_leaves_no_half_bracket():
+    assert readable("Cars were banned (https://a.example/x).") == "Cars were banned."
+
+
 def test_note_ranges():
     refs = "".join(f"\n[{n}] https://a.example/{n}" for n in range(1, 5))
     assert split_answer("Many agree [1, 3-4]." + refs)[0].links == [f"https://a.example/{n}" for n in (1, 3, 4)]

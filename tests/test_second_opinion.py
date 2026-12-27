@@ -228,6 +228,8 @@ def test_the_judge_is_made_milder(claim, passage, said, becomes):
         ("The Wall is visible from the Moon", "", "The Wall cannot be seen from the Moon. It is long.", True),
         ("The Wall is not visible from the Moon", "", "The Wall cannot be seen from the Moon.", False),
         ("The Wall is long", "", "The Wall is long. It was not built in a day.", False),
+        ("Humans use only 10 percent of it", "", "We use far more than 10% of it.", True),
+        ("Humans use more than 10 percent of it", "", "We use far more than 10% of it.", False),
         ("It is a myth that it is visible", "A myth", "It is a myth.", False),
         ("Its permit was for 20 years", "", "It had a permit for 20 years, and took 2 years to build.", False),
         ("It is 330 metres tall", "", "It weighs 7,300 tonnes and is 330 metres tall.", False),

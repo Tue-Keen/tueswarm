@@ -222,7 +222,11 @@ class SecondOpinionWorkflow:
                 pair = pairs[number]
                 if place in sure and not answer_checker.repeats(pair):
                     answers[number] = Shows.DIFFERS
-                elif answers[number] == Shows.DIFFERS or answer_checker.denies(pair, self._title(pair)):
+                elif (
+                    answers[number] == Shows.DIFFERS
+                    or answer_checker.denies(pair, self._title(pair))
+                    or answer_checker.goes_beyond(pair)
+                ):
                     answers[number] = Shows.NOTHING
 
     def _note_links(self, pairs: list[Pair], answers: dict[int, Shows]) -> None:

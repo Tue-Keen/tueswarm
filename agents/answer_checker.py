@@ -154,7 +154,17 @@ def denies(pair: Pair, title: str = "") -> bool:
 def repeats(pair: Pair) -> bool:
     """Whether a passage only says what the claim says. Under a title that calls it a myth, it is still no proof."""
     claim, _, passage = pair
-    return set(terms(claim.text)) <= set(terms(passage)) and not denies(pair)
+    return set(terms(claim.text)) <= set(terms(passage)) and not denies(pair) and not goes_beyond(pair)
+
+
+_AT_MOST = re.compile(r"\b(?:only|just|at most|no more than|up to)\s+(\d[\d,.]*\d|\d)", re.IGNORECASE)
+_BEYOND = re.compile(r"\b(?:more than|over|exceeds?|above|at least)\s+(\d[\d,.]*\d|\d)", re.IGNORECASE)
+
+
+def goes_beyond(pair: Pair) -> bool:
+    """Whether a claim says "only 10" and the passage "more than 10": the same number, the opposite meaning."""
+    claim, _, passage = pair
+    return bool(set(_AT_MOST.findall(claim.text)) & set(_BEYOND.findall(passage)))
 
 
 def suspicious(answer: str, pair: Pair, title: str = "") -> bool:
@@ -166,7 +176,7 @@ def suspicious(answer: str, pair: Pair, title: str = "") -> bool:
     claim, _, passage = pair
     if answer not in (Shows.ALL, Shows.PART):
         return False
-    if denies(pair, title):
+    if denies(pair, title) or goes_beyond(pair):
         return True
     given = _counted(passage)
     return any(unit in given and not numbers & given[unit] for unit, numbers in _counted(claim.text).items())
