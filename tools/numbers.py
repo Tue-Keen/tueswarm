@@ -57,3 +57,63 @@ def matches(amount: Amount, known: list[float]) -> bool:
 def unit_scale(unit: str) -> float:
     words = re.findall(r"[a-z]+", unit.lower())
     return next((SCALES[w] for w in words if w in SCALES), 1.0)
+
+
+# Each unit with the ways it is written. Only units that are easily taken for another one.
+_UNITS_WRITTEN = {
+    "km": "kilomet(?:er|re)s?|kms?",
+    "mile": "miles?|mi",
+    "m": "met(?:er|re)s?|m",
+    "foot": "foot|feet|ft",
+    "cm": "centimet(?:er|re)s?|cm",
+    "inch": "inch(?:es)?",
+    "kg": "kilograms?|kilos?|kgs?",
+    "pound": "pounds?|lbs?",
+    "tonne": "(?:metric )?tonnes?|tons?",
+    "celsius": "(?:degrees? |\u00b0 ?)?(?:celsius|centigrade|c)",
+    "fahrenheit": "(?:degrees? |\u00b0 ?)?(?:fahrenheit|f)",
+    "second": "seconds?",
+    "minute": "minutes?",
+    "hour": "hours?",
+    "day": "days?",
+    "week": "weeks?",
+    "month": "months?",
+    "year": "years?",
+}
+_ANY_UNIT = "|".join(f"(?P<u{n}>{written})" for n, written in enumerate(_UNITS_WRITTEN.values()))
+_MEASURE = re.compile(
+    rf"(?<![\w.,])(\d[\d,]*(?:\.\d+)?)(?:\s+({_SCALE}))?[\s-]?(?:{_ANY_UNIT})(?![a-z])"
+    r"(?:\s?(?:/|per|an?)\s?(?P<per>s|sec|h|hr|second|minute|hour|day|year)\b)?",
+    re.IGNORECASE,
+)
+_PER = {"s": "second", "sec": "second", "h": "hour", "hr": "hour"}
+_NAMES = list(_UNITS_WRITTEN)
+
+
+def measures_in(text: str) -> dict[str, set[float]]:
+    """Numbers by their unit: {"km": {42.0}, "mile": {26.0}} for "42 km (26 miles)"."""
+    text = re.sub(r"\bmph\b", "miles per hour", re.sub(r"\b(?:kph|kmh)\b", "km per hour", text, flags=re.I), flags=re.I)
+    found: dict[str, set[float]] = {}
+    for match in _MEASURE.finditer(text):
+        unit = next(_NAMES[n] for n in range(len(_NAMES)) if match[f"u{n}"])
+        if per := match["per"]:
+            unit += f" per {_PER.get(per.lower(), per.lower())}"
+        value = float(match[1].replace(",", "")) * (SCALES[match[2].lower()] if match[2] else 1)
+        found.setdefault(unit, set()).add(value)
+    return found
+
+
+def wrong_unit(claim: str, passage: str) -> bool:
+    """Whether a passage gives a claim's number, but only with another unit: 26 miles for "26 kilometres"."""
+    given = measures_in(passage)
+    for unit, values in measures_in(claim).items():
+        for value in values - given.get(unit, set()):
+            if any(value in other for name, other in given.items() if name != unit):
+                return True
+    return False
+
+
+def other_amount(claim: str, passage: str) -> bool:
+    """Whether a passage measures something in a claim's unit, but never gives the claim's number."""
+    given = measures_in(passage)
+    return any(unit in given and not values & given[unit] for unit, values in measures_in(claim).items())

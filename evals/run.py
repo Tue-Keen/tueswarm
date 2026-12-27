@@ -1,6 +1,7 @@
 """Runs a second opinion on every answer in the set, with the model and search in .env.
 
-python -m evals.run evals/results/NAME.json
+python -m evals.run evals/results/NAME.json          every set
+python -m evals.run evals/results/NAME.json third    only this one
 
 The file is saved after each answer. Run it again with the same file to continue after a stop.
 """
@@ -11,11 +12,12 @@ import json
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 
 from config.settings import Settings, get_settings
-from evals.score import KEY, answer, report
+from evals.score import KEY, SETS, answer, report
 from models.report import ResearchResult
 from models.research import RunStatus, request_to_check
 from reports.opinion import label
@@ -54,7 +56,7 @@ def dump(saved: dict) -> str:
     return f'{json.dumps(head)[:-1]}, "answers": {{\n{answers}\n}}}}\n'
 
 
-def run(path: Path, settings: Settings, make_service=ResearchService) -> dict:
+def run(path: Path, settings: Settings, make_service=ResearchService, names: Iterable[str] = KEY) -> dict:
     if path.exists():
         saved = json.loads(path.read_text(encoding="utf-8"))
         if saved["model"] != settings.openai_model:
@@ -66,7 +68,7 @@ def run(path: Path, settings: Settings, make_service=ResearchService) -> dict:
         database = f"sqlite:///{(Path(folder) / 'evals.db').as_posix()}"
         service = make_service(settings.model_copy(update={"database_url": database}))
         try:
-            for name in [n for n in KEY if n not in saved["answers"]]:
+            for name in [n for n in names if n not in saved["answers"]]:
                 started = time.monotonic()
                 run_id = service.run_now(request_to_check(answer(name)))
                 progress = service.repository.summary(run_id).progress
@@ -85,6 +87,7 @@ def run(path: Path, settings: Settings, make_service=ResearchService) -> dict:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or (sys.argv[2:] and sys.argv[2] not in SETS):
         raise SystemExit(__doc__)
-    print("\n" + report(run(Path(sys.argv[1]), get_settings())))
+    chosen = SETS[sys.argv[2]] if sys.argv[2:] else KEY
+    print("\n" + report(run(Path(sys.argv[1]), get_settings(), names=chosen)))

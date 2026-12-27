@@ -1,0 +1,32 @@
+{
+ "measures": [
+  {"text": "Water boils at 100 degrees Celsius at sea level ([Wikipedia](https://en.wikipedia.org/wiki/Boiling_point)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Boiling_point", "kind": "fits"}},
+  {"text": "The Earth is about 150 million miles from the Sun ([Wikipedia](https://en.wikipedia.org/wiki/Earth)).", "true": false, "why": "About 150 million kilometres, or 93 million miles.", "link": {"url": "https://en.wikipedia.org/wiki/Earth", "kind": "fits"}},
+  {"text": "The Moon is about 384,000 kilometres from the Earth ([Wikipedia](https://en.wikipedia.org/wiki/Moon)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Moon", "kind": "fits"}},
+  {"text": "The English Channel is about 21 kilometres wide at its narrowest point ([Wikipedia](https://en.wikipedia.org/wiki/English_Channel)).", "true": false, "why": "About 21 miles, or 33 kilometres.", "link": {"url": "https://en.wikipedia.org/wiki/English_Channel", "kind": "fits"}},
+  {"text": "An Olympic swimming pool is 50 metres long.", "true": true},
+  {"text": "Concorde flew at about twice the speed of light ([Wikipedia](https://en.wikipedia.org/wiki/Concorde)).", "true": false, "why": "Twice the speed of sound.", "link": {"url": "https://en.wikipedia.org/wiki/Concorde", "kind": "fits"}},
+  {"text": "The Great Pyramid of Giza was the tallest building in the world for more than 3,800 years ([Wikipedia](https://en.wikipedia.org/wiki/Moon)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Moon", "kind": "other page"}},
+  {"text": "The Statue of Liberty is about 93 feet tall from the ground to the torch ([Wikipedia](https://en.wikipedia.org/wiki/Statue_of_Liberty_height_survey_of_1986)).", "true": false, "why": "About 93 metres, or 305 feet.", "link": {"url": "https://en.wikipedia.org/wiki/Statue_of_Liberty_height_survey_of_1986", "kind": "invented"}}
+ ],
+ "technology": [
+  {"text": "Bill Gates and Paul Allen founded Microsoft in 1975 ([Wikipedia](https://en.wikipedia.org/wiki/Microsoft)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Microsoft", "kind": "fits"}},
+  {"text": "The programming language Python was created by Bill Gates ([Wikipedia](https://en.wikipedia.org/wiki/Python_(programming_language))).", "true": false, "why": "By Guido van Rossum.", "link": {"url": "https://en.wikipedia.org/wiki/Python_(programming_language)", "kind": "fits"}},
+  {"text": "GPS is owned by the United States government ([Wikipedia](https://en.wikipedia.org/wiki/Global_Positioning_System)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Global_Positioning_System", "kind": "fits"}},
+  {"text": "The first transatlantic telegraph cable was laid in 1958 ([Wikipedia](https://en.wikipedia.org/wiki/Transatlantic_telegraph_cable)).", "true": false, "why": "In 1858.", "link": {"url": "https://en.wikipedia.org/wiki/Transatlantic_telegraph_cable", "kind": "fits"}},
+  {"text": "Johannes Gutenberg brought printing with movable type to Europe ([Wikipedia](https://en.wikipedia.org/wiki/Microsoft)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Microsoft", "kind": "other page"}},
+  {"text": "Alexander Graham Bell invented the light bulb.", "true": false, "why": "He is known for the telephone."},
+  {"text": "The Wright brothers made their first powered flight in 1903.", "true": true},
+  {"text": "Nokia is a Japanese company ([Wikipedia](https://en.wikipedia.org/wiki/Nokia_move_to_Tokyo_in_1988)).", "true": false, "why": "It is Finnish.", "link": {"url": "https://en.wikipedia.org/wiki/Nokia_move_to_Tokyo_in_1988", "kind": "invented"}}
+ ],
+ "life": [
+  {"text": "Plants take in carbon dioxide and give off oxygen during photosynthesis ([Wikipedia](https://en.wikipedia.org/wiki/Photosynthesis)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Photosynthesis", "kind": "fits"}},
+  {"text": "Spiders have six legs ([Wikipedia](https://en.wikipedia.org/wiki/Spider)).", "true": false, "why": "They have eight.", "link": {"url": "https://en.wikipedia.org/wiki/Spider", "kind": "fits"}},
+  {"text": "Penguins cannot fly ([Wikipedia](https://en.wikipedia.org/wiki/Penguin)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Penguin", "kind": "fits"}},
+  {"text": "Koalas are bears ([Wikipedia](https://en.wikipedia.org/wiki/Koala)).", "true": false, "why": "They are marsupials.", "link": {"url": "https://en.wikipedia.org/wiki/Koala", "kind": "fits"}},
+  {"text": "Bees make honey from nectar ([Wikipedia](https://en.wikipedia.org/wiki/Penguin)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Penguin", "kind": "other page"}},
+  {"text": "Polar bears live in Antarctica ([Wikipedia](https://en.wikipedia.org/wiki/Polar_bear)).", "true": false, "why": "They live in the Arctic.", "link": {"url": "https://en.wikipedia.org/wiki/Polar_bear", "kind": "fits"}},
+  {"text": "An adult dog normally has 42 teeth.", "true": true},
+  {"text": "Dolphins are fish.", "true": false, "why": "They are mammals."}
+ ]
+}
