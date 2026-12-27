@@ -36,7 +36,9 @@ def summary(result: ResearchResult) -> dict:
         "statements": [
             {
                 "text": c.text,
+                "sentence": opinion.sentence_of[c.id],
                 "mark": label(c),
+                "correction": found.right if (found := opinion.corrections.get(c.id)) else "",
                 "supports": sorted({address[e.source_id] for e in c.evidence if e.stance == "supports"}),
                 "contradicts": sorted({address[e.source_id] for e in c.evidence if e.stance == "contradicts"}),
             }

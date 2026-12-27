@@ -34,12 +34,18 @@ Paste an answer from ChatGPT, Gemini, Claude or any other AI under **Check an an
 1. **Opens every link** in it, and says which pages do not exist, and which do not say what the answer says.
 2. **Looks for other sources** for each statement, so that the check does not rest on the answer's own links.
 3. **Marks each statement** as confirmed, partly confirmed, contradicted, or without support, with the source's own words.
+4. **Says what is right instead**, such as "1912", not "1915", and gives you a corrected copy of the answer.
 
 ![A checked answer](docs/images/second-opinion.png)
 
 One agent lists the statements, and another compares them with passages. Code takes the answer apart, opens the links,
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
+
+A correction uses only words that stand in the source. The corrected statement then has to pass the same check as any
+other, and sources that disagree give no correction. For health, law and money, two independent sources must agree.
+Often there is none, for example for a myth, where no single word is wrong. How often the corrections are right has not
+been measured yet.
 
 **Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on 24 statements with known answers, written by an AI
 and [not used to improve the check](evals/third.json). One run, 10 to 14 minutes for each answer of 8 statements.

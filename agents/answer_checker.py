@@ -8,12 +8,12 @@ from collections.abc import Sequence
 from agents.base import AgentSpec
 from agents.fact_checker import Pair, numbers_shown, outcome_shown
 from models.claim import HIGH_STAKES, Claim, VerificationStatus
-from models.opinion import AnswerClaims, AnswerSentence, ClashOutput, Shows
+from models.opinion import AnswerClaims, AnswerSentence, ClashOutput, Correction, ReplacementOutput, Shows
 from models.research import PairOutput
 from models.source import ContentStatus
-from tools.answer_text import readable
+from tools.answer_text import find_once, readable
 from tools.citation_manager import SourceRegistry
-from tools.numbers import amounts_in, other_amount, wrong_unit
+from tools.numbers import amounts_in, matches, measures_in, other_amount, values_in, wrong_unit
 from tools.passages import sentences, stem, terms
 from tools.safety import wrap_untrusted
 
@@ -69,6 +69,23 @@ untrue, answer false. "Over 40%" and "42%" can both be true.
 "About 42%" and "25%" of the same thing cannot. If you are not sure, answer true.
 """,
     output=ClashOutput,
+)
+
+
+CORRECTOR = AgentSpec(
+    key="corrector",
+    name="Correction-Agent",
+    description="You find the words of a passage that belong in a wrong claim.",
+    instructions="""
+In each numbered pair the passage contradicts the claim. For each pair, answer:
+- wrong: the words of the claim that are wrong, copied exactly and as few as possible, such as "1915". With a
+number, copy its unit too, such as "26 kilometres".
+- right: the words of the passage that belong in their place, copied exactly, such as "1912".
+The claim must read well and be true when right stands in the place of wrong. Change nothing else.
+Use only the passage, never what you know yourself. If the passage does not say what is right, or if more than
+one part of the claim would have to change, leave both empty.
+""",
+    output=ReplacementOutput,
 )
 
 
@@ -237,6 +254,75 @@ def second_source(claim: Claim, registry: SourceRegistry) -> bool:
         and any(registry.get(e.source_id).content_status == ContentStatus.FULL_TEXT for e in supports)
         and len(registry.independent_origins(supports)) > 1
     )
+
+
+_MARKUP = re.compile(r"[\\`*_\[\]<>#|~$:]|\n|www\.")
+MOST_WORDS = 8
+
+
+def replaced(claim: Claim, passage: str, wrong: str, right: str) -> tuple[Claim, str, str] | None:
+    """The claim with a passage's words in place of the wrong ones, and both words. None if they do not fit.
+
+    The model only points at words. Both must stand where it says, so it cannot bring in anything of its own.
+    """
+    wrong, right = (" ".join(w.split()).strip(" .,;\"'\u201c\u201d") for w in (wrong, right))
+    if not wrong or not right or _MARKUP.search(wrong + right) or max(len(wrong), len(right)) > 80:
+        return None
+    if len(right.split()) > MOST_WORDS or 2 * len(terms(wrong)) > len(terms(claim.text)):
+        return None
+    place = find_once(claim.text, wrong)
+    if not place or re.search(rf"(?<!\w){re.escape(right)}(?!\w)", claim.text, re.IGNORECASE):
+        return None
+    if not re.search(rf"(?<!\w)(?<!\d[.,]){re.escape(right)}(?!\w)(?![.,]\d)", passage, re.IGNORECASE):
+        return None
+    # A year for a year, a number for a number, a name for a name.
+    if bool(_years(wrong)) != bool(_years(right)) or bool(values_in(wrong)) != bool(values_in(right)):
+        return None
+    text = claim.text[: place.start()] + right + claim.text[place.end() :]
+    return claim.model_copy(update={"text": text}), wrong, right
+
+
+def holds(answer: str, pair: Pair, wrong: str, title: str = "") -> bool:
+    """Whether the judge's answer about a corrected claim is a clear yes, by the rules for every other claim."""
+    claim, source, passage = pair
+    # "Canberra, not Sydney" denies the old claim, not the corrected one.
+    passage = re.sub(
+        rf",?\s*\b(?:and |but )?not (?:(?:in|on|by|a|an|the) )*{re.escape(wrong)}(?!\w)", "", passage, flags=re.I
+    )
+    pair = (claim, source, passage)
+    return cautious(answer, pair) == Shows.ALL and not suspicious(answer, pair, title)
+
+
+def _agree(one: str, other: str) -> bool:
+    """Whether two sources mean the same: "1912" and "April 1912", "42 km" and "42.195 km", "42 km" and "26 miles"."""
+    if one.lower() in other.lower() or other.lower() in one.lower():
+        return True
+    units, others = measures_in(one).keys(), measures_in(other).keys()
+    if units and others and not units & others:
+        return True
+    return units == others and any(
+        matches(a, values_in(y)) for x, y in ((one, other), (other, one)) for a in amounts_in(x)
+    )
+
+
+def settle(claim: Claim, found: list[tuple[str, str, str]], registry: SourceRegistry) -> Correction | None:
+    """One correction from what each source gave as (source, wrong, right), or None if they do not agree."""
+    if not found or any(not _agree(right, other) for _, _, right in found for _, _, other in found):
+        return None
+    _, wrong, right = min(found, key=lambda f: len(f[2]))
+    ids = list(dict.fromkeys(source for source, _, _ in found))
+    origins = registry.independent_origins([e for e in claim.located_evidence("contradicts") if e.source_id in ids])
+    # One page is not enough to tell somebody another dose or another law.
+    if claim.category in HIGH_STAKES and len(origins) < 2:
+        return None
+    return Correction(wrong=wrong, right=right, source_ids=ids)
+
+
+def explain_correction(correction: Correction) -> str:
+    ids = correction.source_ids
+    who = "A source says" if len(ids) == 1 else f"{len(ids)} sources say"
+    words = f"{who} \u201c{correction.right}\u201d, not \u201c{correction.wrong}\u201d"
+    return f"{words} [{', '.join(ids)}]. Read the words below before you decide."
 
 
 def explain(claim: Claim, full: bool, registry: SourceRegistry, close: Sequence[str] = ()) -> str:

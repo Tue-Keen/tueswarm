@@ -84,6 +84,7 @@ class SecondOpinionWorkflow:
             ("statements", self._find_statements),
             ("search", self._search),
             ("judge", self._judge),
+            ("correct", self._correct),
         ):
             if step not in self.result.completed:
                 self.guard.check()
@@ -266,6 +267,38 @@ class SecondOpinionWorkflow:
             claim.status = S.VERIFIED
         close = [source for (_, source, _), shows in judged if shows == Shows.PART]
         claim.explanation = answer_checker.explain(claim, full, self.registry, close)
+
+    # --- 5. What is right instead --------------------------------------------------------------
+
+    def _correct(self) -> None:
+        """Find the right words for contradicted statements, and check each corrected statement like any other."""
+        wrong = [c for c in self.result.claims if c.status == VerificationStatus.CONTRADICTED]
+        pairs = [(c, e.source_id, e.quote) for c in wrong for e in c.located_evidence("contradicts")]
+        proposed: list[tuple[Claim, Pair, str, str]] = []
+        found: dict[str, list[tuple[str, str, str]]] = {}
+        try:
+            for start in range(0, len(pairs), PAIRS_PER_CALL):
+                batch = pairs[start : start + PAIRS_PER_CALL]
+                task = answer_checker.pairs_task(batch, self.registry)
+                for item in self.manager.run_one(answer_checker.CORRECTOR, task).answers:
+                    if 0 < item.pair <= len(batch):
+                        claim, source, passage = batch[item.pair - 1]
+                        if new := answer_checker.replaced(claim, passage, item.wrong, item.right):
+                            proposed.append((claim, (new[0], source, passage), *new[1:]))
+            for start in range(0, len(proposed), PAIRS_PER_CALL):
+                part = proposed[start : start + PAIRS_PER_CALL]
+                task = answer_checker.pairs_task([new for _, new, _, _ in part], self.registry)
+                for item in self.manager.run_one(answer_checker.JUDGE, task).answers:
+                    if 0 < item.pair <= len(part):
+                        claim, new, old_words, new_words = part[item.pair - 1]
+                        if answer_checker.holds(item.shows, new, old_words, self._title(new)):
+                            found.setdefault(claim.id, []).append((new[1], old_words, new_words))
+        except AgentReplyError as error:
+            self.state.warn(f"Some contradicted statements were not corrected: {error}")
+        for claim in wrong:
+            if correction := answer_checker.settle(claim, found.get(claim.id, []), self.registry):
+                self.opinion.corrections[claim.id] = correction
+                claim.explanation = answer_checker.explain_correction(correction)
 
     def _save(self) -> None:
         self.on_save(self.result)

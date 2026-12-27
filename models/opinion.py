@@ -44,11 +44,21 @@ class CheckedLink(BaseModel):
     shows: dict[str, Shows] = Field(default_factory=dict)
 
 
+class Correction(BaseModel):
+    """The words of a statement that sources contradict, and the words of the sources in their place."""
+
+    wrong: str
+    right: str
+    source_ids: list[str]
+
+
 class Opinion(BaseModel):
     sentences: list[AnswerSentence] = Field(default_factory=list)
     links: list[CheckedLink] = Field(default_factory=list)
     # Claim id to the number of its sentence.
     sentence_of: dict[str, int] = Field(default_factory=dict)
+    # Claim id to what is right instead. Only where that stands in a source, word for word.
+    corrections: dict[str, Correction] = Field(default_factory=dict)
     left_out: int = 0
     markdown: str = ""
 
@@ -79,3 +89,13 @@ class Clash(AgentOutput):
 
 class ClashOutput(AgentOutput):
     answers: list[Clash] = Field(default_factory=list)
+
+
+class Replacement(AgentOutput):
+    pair: int
+    wrong: str = Field("", description="The words of the claim that are wrong, copied exactly, as few as possible")
+    right: str = Field("", description="The words of the passage that belong there, copied exactly")
+
+
+class ReplacementOutput(AgentOutput):
+    answers: list[Replacement] = Field(default_factory=list)

@@ -7,6 +7,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from tools.answer_text import find_once
+from tools.numbers import amounts_in, matches, values_in
+
 # The check is improved with the results on a set, so only the newest one says how good it is.
 HERE = Path(__file__).parent
 SETS = {name: json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")) for name in ("first", "second", "third")}
@@ -45,7 +48,23 @@ def score(results: dict) -> dict:
             if link := statement.get("link"):
                 kind = TITLES[link["kind"], statement["true"] or link["kind"] != "fits"]
                 links[f"{kind}: {_link(found['links'].get(link['url'], {}), str(number))}"] += 1
-    return {"marks": marks, "links": links, "mistakes": mistakes}
+    return {"marks": marks, "links": links, "mistakes": mistakes, "corrections": corrections(results)}
+
+
+def corrections(results: dict) -> list[str]:
+    """Each correction beside the key's own words. "Right" only if the key says the same; a person judges the rest."""
+    found = []
+    for name, saved in results["answers"].items():
+        for statement in saved.get("statements", []):
+            if not (new := statement.get("correction")):
+                continue
+            row = KEY[name][statement["sentence"] - 1]
+            numbers = amounts_in(new)
+            known = values_in(row.get("why", ""))
+            same = all(matches(a, known) for a in numbers) if numbers else bool(find_once(row.get("why", ""), new))
+            verdict = "Wrong" if row["true"] else "Right" if same else "To read"
+            found.append(f"{verdict}: {new!r} for {row['text']} Key: {row.get('why') or 'true as it is'}")
+    return sorted(found)
 
 
 def _link(found: dict, number: str) -> str:
@@ -63,6 +82,8 @@ def table(results: dict) -> str:
         lines.append(f"| {counts.total()} {title} statements | {' | '.join(str(counts[m]) for m in MARKS)} |")
     lines += ["", "Links:"] + [f"- {kind}: {count}" for kind, count in sorted(scored["links"].items())]
     lines += ["", "Mistakes:"] + [f"- {m}" for m in scored["mistakes"] or ["none"]]
+    if any("correction" in s for a in results["answers"].values() for s in a.get("statements", [])):
+        lines += ["", "Corrections:"] + [f"- {c}" for c in scored["corrections"] or ["none"]]
     return "\n".join(lines)
 
 
