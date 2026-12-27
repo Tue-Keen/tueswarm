@@ -7,9 +7,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-# The check was improved with the results on the first set, so only the second says how good it is.
+# The check is improved with the results on a set, so only the newest one says how good it is.
 HERE = Path(__file__).parent
-SETS = {name: json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")) for name in ("first", "second")}
+SETS = {name: json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")) for name in ("first", "second", "third")}
 KEY = {name: rows for rows_by_name in SETS.values() for name, rows in rows_by_name.items()}
 NOT_LISTED = "Not checked"
 # The worst first. A statement that was split into several takes the worst mark of its parts.

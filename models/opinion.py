@@ -71,6 +71,8 @@ class AnswerClaims(AgentOutput):
 
 class Clash(AgentOutput):
     pair: int
+    # Asked first, because small models judge better after writing down what they read.
+    passage_says: str = ""
     same_thing: bool = Field(description="Both are about the same thing, place, group and time")
     both_can_be_true: bool
 

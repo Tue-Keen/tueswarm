@@ -13,7 +13,7 @@ from models.research import PairOutput
 from models.source import ContentStatus
 from tools.answer_text import readable
 from tools.citation_manager import SourceRegistry
-from tools.numbers import amounts_in
+from tools.numbers import amounts_in, other_amount, wrong_unit
 from tools.passages import sentences, stem, terms
 from tools.safety import wrap_untrusted
 
@@ -59,6 +59,8 @@ SECOND_LOOK = AgentSpec(
     description="You check whether a passage and a claim really cannot both be true.",
     instructions="""
 In each numbered pair the passage may contradict the claim, but often it does not. For each pair, answer:
+- passage_says: in at most 15 words, what the passage says about the very thing the claim is about, such as
+"the capital is Canberra". Write "nothing" if it does not say.
 - same_thing: are both about the same thing, the same place and group, and the same time? If the passage is
 about another year, country, group or measure, answer false. But if the claim says when something happened, and the
 passage gives another date for that same event, they are about the same thing and cannot both be true.
@@ -168,7 +170,9 @@ def denies(pair: Pair, title: str = "") -> bool:
 def repeats(pair: Pair) -> bool:
     """Whether a passage only says what the claim says. Under a title that calls it a myth, it is still no proof."""
     claim, _, passage = pair
-    return set(terms(claim.text)) <= set(terms(passage)) and not denies(pair) and not goes_beyond(pair)
+    if denies(pair) or goes_beyond(pair) or wrong_unit(claim.text, passage):
+        return False
+    return set(terms(claim.text)) <= set(terms(passage))
 
 
 _AT_MOST = re.compile(r"\b(?:only|just|at most|no more than|up to)\s+(\d[\d,.]*\d|\d)", re.IGNORECASE)
@@ -192,6 +196,8 @@ def suspicious(answer: str, pair: Pair, title: str = "") -> bool:
         return False
     if denies(pair, title) or goes_beyond(pair):
         return True
+    if wrong_unit(claim.text, passage) or other_amount(claim.text, passage):
+        return True
     given = _counted(passage)
     return any(unit in given and not numbers & given[unit] for unit, numbers in _counted(claim.text).items())
 
@@ -210,7 +216,7 @@ def cautious(answer: str, pair: Pair) -> Shows:
     claim, _, passage = pair
     if answer == Shows.ALL and not (numbers_shown(claim.text, passage) and outcome_shown(claim.text, passage)):
         return Shows.PART
-    if answer == Shows.ALL and dates(claim.text) - _years(passage):
+    if answer == Shows.ALL and (dates(claim.text) - _years(passage) or wrong_unit(claim.text, passage)):
         return Shows.PART
     asked, given = _years(claim.text), _years(passage)
     if answer == Shows.DIFFERS and asked and given and not asked & given and not dates(claim.text):

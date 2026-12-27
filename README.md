@@ -4,6 +4,8 @@ A team of eight AI agents that researches a question, checks its own claims agai
 read, and writes a cited report. It is built on the [Swarms](https://github.com/kyegomez/swarms)
 multi-agent framework.
 
+Part of [TUE, the Trusted Understanding Engine](https://github.com/Tue-Keen/tue).
+
 ![Live progress of a research run](docs/images/live-progress.png)
 
 *The screenshots use the test suite's fictional data.*
@@ -39,22 +41,25 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on 64 statements with known answers, written by an AI.
-The check was improved with the [first set](evals/first.json), so only the [second set](evals/second.json) is a fair test.
-One run of each, about 8 minutes per answer.
+**Measured on 27 December 2026** in LM Studio on a home PC, on 88 statements with known answers, written by an AI. One run
+for each model, 5 to 17 minutes for each answer of 8 statements.
 
-| | Confirmed | Partly confirmed | No support found | Contradicted |
-|---|---|---|---|---|
-| **Second set:** 12 true statements | 9 | 3 | 0 | 0 |
-| **Second set:** 12 false statements | 1 | 0 | 6 | 5 |
-| First set: 20 true statements | 15 | 3 | 2 | 0 |
-| First set: 20 false statements | 0 | 2 | 8 | 10 |
+| | Confirmed | Partly confirmed | No support found | Contradicted | Not checked |
+|---|---|---|---|---|---|
+| Qwen3 30B A3B, 44 true | 36 | 7 | 1 | 0 | 0 |
+| Qwen3 30B A3B, 44 false | 0 | 1 | 4 | 39 | 0 |
+| Gemma 4 E4B, 44 true | 31 | 11 | 2 | 0 | 0 |
+| Gemma 4 E4B, 44 false | 0 | 4 | 13 | 24 | 3 |
 
-- No true statement was called contradicted.
-- One false statement was confirmed: "a marathon is about 26 kilometres long". It is 26 miles, and the check does not
-  compare units yet.
-- About half of the false statements get "no support found" instead of "contradicted". Take that mark as a warning.
-- All 7 invented links were found, and so were all 8 links to a page about something else.
+- No false statement was confirmed, and no true one was called contradicted. Luck plays a part in a test this small.
+- The check was improved with the results on 64 of these statements, so new ones may do worse. On the 24 that were
+  [kept apart](evals/third.json), Qwen contradicted 10 of 12 false statements and Gemma 7.
+- With Gemma, 17 false statements got "no support found" or "partly confirmed". Take those marks as a warning.
+- All 9 invented links were found, and so were all 11 links to a page about something else.
+
+An earlier version confirmed that "a marathon is about 26 kilometres long", because sources say 26 miles. Units are now
+compared. The results of [earlier versions](evals/results) are kept, with the [first](evals/first.json) and
+[second](evals/second.json) set they were measured on.
 
 To measure your own model, or a change to the code, run `python -m evals.run evals/results/NAME.json`. It uses the model
 and search in `.env`.

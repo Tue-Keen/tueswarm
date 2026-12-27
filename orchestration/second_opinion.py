@@ -193,9 +193,9 @@ class SecondOpinionWorkflow:
                     answers[start + item.pair - 1] = cautious(item.shows, pair)
                     if suspicious(item.shows, pair, self._title(pair)):
                         doubtful.add(start + item.pair - 1)
-        # What is close to a statement without showing it often contradicts it: "sank in 1912" for "sank in 1915".
+        # What does not show a statement may contradict it unnoticed: "sank in 1912" for "sank in 1915".
         shown = {pairs[n][0].id for n, shows in answers.items() if shows == Shows.ALL and n not in doubtful}
-        doubtful |= {n for n, shows in answers.items() if shows == Shows.PART and pairs[n][0].id not in shown}
+        doubtful |= {n for n, shows in answers.items() if shows != Shows.ALL and pairs[n][0].id not in shown}
         self._look_again(pairs, answers, doubtful)
         self._note_links(pairs, answers)
         for claim in claims:
