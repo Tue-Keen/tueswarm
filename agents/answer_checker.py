@@ -100,9 +100,9 @@ def claims_from(
         # The names that replace "it" come from elsewhere in the answer, but most words must be there.
         if not wanted or 2 * len(wanted & set(terms(said))) < len(wanted) or not numbers_shown(item.text, said):
             continue
-        if any(wanted == set(terms(c.text)) for c, _, _ in kept):
+        if _reversed(item.text, said) or any(wanted == set(terms(c.text)) for c, _, _ in kept):
             continue
-        text = _named(item.text.strip(), item.subject.strip(), everything)
+        text = _named(" ".join(item.text.split()), item.subject.strip(), everything)
         claim = Claim(text=text, category=item.category, importance=item.importance, found_by=READER.name)
         kept.append((claim, item.sentence, re.sub(r"\s+", " ", item.search_query).strip()))
     rank = {"high": 0, "medium": 1, "low": 2}
@@ -111,6 +111,20 @@ def claims_from(
     for number, (claim, _, _) in enumerate(chosen, 1):
         claim.id = f"C{number}"
     return chosen, len(kept) - len(chosen)
+
+
+_NOT = re.compile(r"\b(?:not|never|cannot|no longer|neither|nor|without)\b|n[\u2019']t\b", re.IGNORECASE)
+
+
+def _reversed(claim: str, said: str) -> bool:
+    """Whether a "not" was added or lost, which would have the opposite of the answer checked.
+
+    One half of "a banana is a berry, but a strawberry is not" may leave the "not" out.
+    """
+    if bool(_NOT.search(claim)) == bool(_NOT.search(said)):
+        return False
+    whole = set(terms(said))
+    return bool(_NOT.search(claim)) or len(whole & set(terms(claim))) >= 0.8 * len(whole)
 
 
 def _named(text: str, subject: str, answer: str) -> str:
@@ -136,9 +150,6 @@ def _counted(text: str) -> dict[str, set[float]]:
     for number, unit in re.findall(r"(?<![\w.,])(\d[\d,]*(?:\.\d+)?)[\s-]?(%|[a-z]{3,})", text):
         found.setdefault(stem(unit), set()).add(float(number.replace(",", "")))
     return found
-
-
-_NOT = re.compile(r"\b(?:not|never|cannot|no longer|neither|nor|without)\b|n[\u2019']t\b", re.IGNORECASE)
 
 
 def denies(pair: Pair, title: str = "") -> bool:

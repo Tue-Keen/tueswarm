@@ -129,7 +129,7 @@ def _headline(service: ResearchService, run: RunSummary, result: ResearchResult)
         st.error("These links do not exist:\n" + "\n".join(f"- {literal(k.url)}. {k.note}" for k in missing))
     if unfit := unfit_links(result):
         lines = [f"- {literal(k.url)}: {SHOWS[k.shows[c.id]].lower()}. \u201c{literal(c.text)}\u201d" for k, c in unfit]
-        st.warning("These links do not back up the statement beside them:\n" + "\n".join(lines))
+        st.warning("These links may not back up the statement beside them:\n" + "\n".join(lines))
     if result.opinion.left_out:
         st.info(f"{result.opinion.left_out} less important statements were left out. A deeper check covers more.")
     name = f"second-opinion-{run.id[:8]}"

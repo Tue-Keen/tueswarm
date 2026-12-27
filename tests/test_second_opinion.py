@@ -194,6 +194,19 @@ def test_statements_that_the_answer_does_not_make_are_dropped():
     assert not usable(sentence=9, text="Norland has 42 bridges")
 
 
+def test_a_statement_with_its_meaning_reversed_is_dropped():
+    sentences = split_answer(
+        "Antibiotics do not work on viruses. A banana is a berry, but a strawberry is not. Bees fly."
+    )
+
+    def usable(number, text):
+        return claims_from(AnswerClaims(claims=[{"sentence": number, "text": text}]), sentences, 5)[0]
+
+    assert usable(1, "Antibiotics do not work on viruses") and not usable(1, "Antibiotics work on viruses")
+    assert usable(2, "A banana is a berry") and usable(2, "A strawberry is not a berry")
+    assert not usable(3, "Bees do not fly")
+
+
 def test_the_most_important_statements_are_kept():
     sentences = split_answer("Apples are red. Pears are green. Plums are blue.")
     items = [
@@ -282,7 +295,7 @@ def test_pages(service, open_page):  # noqa: F811
     run, _ = check(service)
     page = open_page(service, view="run", run=run.id)
     shown = text(page)
-    for expected in ("Confirmed", "Contradicted", "These links do not exist", "do not back up", "Link does not exist"):
+    for expected in ("Confirmed", "Contradicted", "These links do not exist", "may not back up", "Link does not exist"):
         assert expected in shown
     assert "Second opinion on an answer" in text(open_page(service))
 
