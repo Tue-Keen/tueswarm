@@ -141,7 +141,7 @@ def claims_from(
             or any(wanted == set(terms(c.text)) for c, _, _ in kept)
         ):
             continue
-        text = _named(" ".join(item.text.split()), item.subject.strip(), everything)
+        text = _named(without_conversion(" ".join(item.text.split())), item.subject.strip(), everything)
         claim = Claim(text=text, category=item.category, importance=item.importance, found_by=READER.name)
         kept.append((claim, item.sentence, re.sub(r"\s+", " ", item.search_query).strip()))
     rank = {"high": 0, "medium": 1, "low": 2}
@@ -172,8 +172,40 @@ def _named(text: str, subject: str, answer: str) -> str:
     pronoun = re.fullmatch(r"(?i)it|its|they|their|he|she|his|her|this|that", subject)
     if not opening or not subject or pronoun or subject.lower() not in answer.lower():
         return text
+    # "It protects the telescope" is not about the telescope, so the model took the wrong subject.
+    if re.search(rf"\b{re.escape(subject.split()[-1])}\b", text[opening.end() :], re.IGNORECASE):
+        return text
     owner = f"{subject}'" if subject.endswith("s") else f"{subject}'s"
     return (subject if opening.group(1) else owner) + text[opening.end() :]
+
+
+# In metres, and in kilograms
+_SIZES = (
+    {"km": 1000, "mile": 1609.344, "m": 1, "foot": 0.3048, "cm": 0.01, "inch": 0.0254},
+    {"kg": 1, "pound": 0.45359, "tonne": 1000},
+)
+
+
+def without_conversion(text: str) -> str:
+    """Without the same measure in another unit: "6.5 metres (21.3 feet)" says one thing, not two.
+
+    Sources round the second number in their own way. One that does not fit the first stays, to be checked.
+    """
+
+    def shorten(match: re.Match) -> str:
+        one, other = measures_in(match[1]), measures_in(match[2])
+        if len(one) != 1 or len(other) != 1:
+            return match[0]
+        (unit, values), (unit2, values2) = next(iter(one.items())), next(iter(other.items()))
+        if unit == unit2 or len(values) != 1 or len(values2) != 1:
+            return match[0]
+        sizes = next((table for table in _SIZES if unit in table and unit2 in table), None)
+        if not sizes:
+            return match[0]
+        size, size2 = min(values) * sizes[unit], min(values2) * sizes[unit2]
+        return match[1] if abs(size - size2) <= 0.05 * abs(size) else match[0]
+
+    return re.sub(r"(\d[\d.,]*(?: (?:thousand|million|billion))?[ -]?[A-Za-z]+) \((\d[^()]{1,40})\)", shorten, text)
 
 
 def _years(text: str) -> set[str]:
@@ -262,11 +294,12 @@ def only_planned(claim: str, passage: str) -> bool:
     return bool(dated) and all(_PLANNED.search(s) for s in dated)
 
 
+_HIGHEST = (
+    "largest|biggest|highest|tallest|longest|oldest|fastest|smallest|hottest|coldest|deepest|heaviest|strongest|richest"
+    "|youngest|shortest|lowest|busiest|deadliest|greatest|brightest|closest|nearest|only|best|worst|leading|main"
+)
 _SUPERLATIVE = re.compile(
-    r"\bthe (?:\w+ )?(?:most|least) [a-z]+|\b(?:the|its|world's|earth's) (?:\w+[ -])?(?:large|bigg|high|tall|long|old|fast|small"
-    r"|hott|cold|deep|heavi|strong|rich|young|short|low|busi|deadli|great|bright|clos|near)est\b"
-    r"|\bthe (?:only|best|worst|leading|main)\b",
-    re.IGNORECASE,
+    rf"\bthe (?:\w+ )?(?:most|least) [a-z]+|\b(?:the|its|[a-z]+'s) (?:\w+[ -])?(?:{_HIGHEST})\b", re.IGNORECASE
 )
 _ALSO_SUPERLATIVE = re.compile(
     r"\b(?:most|least|\w{2,}est|only|best|worst|leading|main|primary|top|record|first|unmatched|ever|"

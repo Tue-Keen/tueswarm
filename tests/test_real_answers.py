@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from agents.answer_checker import cautious, claims_from
+from agents.answer_checker import cautious, claims_from, without_conversion
 from models.claim import Claim
 from models.opinion import AnswerClaims
 from tools.answer_text import split_answer
@@ -52,3 +52,26 @@ def test_a_pointer_to_a_source_is_no_statement(text):
 def test_a_statement_with_such_words_is_kept(text):
     told = AnswerClaims(claims=[{"sentence": 1, "text": text, "subject": "it"}])
     assert claims_from(told, split_answer(text), 5)[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "short"),
+    [
+        ("The mirror is 6.5 metres (21.3 feet) in diameter", "The mirror is 6.5 metres in diameter"),
+        ("It is 5,989 feet (1,825 meters) long", "It is 5,989 feet long"),
+        ("It is 6.5 metres (31.3 feet) wide", "It is 6.5 metres (31.3 feet) wide"),
+        ("It is 100 km (in 2 hours) away", "It is 100 km (in 2 hours) away"),
+        ("It weighs 70 kg (154 pounds)", "It weighs 70 kg"),
+        ("It weighs 70 kg (70 metres)", "It weighs 70 kg (70 metres)"),
+        ("Launched in 2021 (12 years late)", "Launched in 2021 (12 years late)"),
+    ],
+)
+def test_the_same_measure_in_another_unit_is_said_once(text, short):
+    assert without_conversion(text) == short
+
+
+def test_a_wrong_subject_is_not_put_in():
+    answer = "The Webb Telescope has a five-layer sunshield. It protects the telescope from heat."
+    told = {"sentence": 2, "text": "It protects the telescope from heat", "subject": "Webb Telescope"}
+    [(claim, _, _)], _ = claims_from(AnswerClaims(claims=[told]), split_answer(answer), 5)
+    assert claim.text == "It protects the telescope from heat"
