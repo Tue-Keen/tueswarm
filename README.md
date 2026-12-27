@@ -39,7 +39,17 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-MEASURED
+**Tried on 26 December 2026** with Gemma 4 E4B in LM Studio: three short answers on general knowledge, written by an AI
+with mistakes put in on purpose, 24 statements in all. Each took 7 to 9 minutes.
+
+| | Confirmed | Partly confirmed | No support found | Contradicted |
+|---|---|---|---|---|
+| 16 true statements | 12 | 4 | 0 | 0 |
+| 8 false statements | 0 | 1 | 1 | 6 |
+
+All 3 invented links were found, and so were both links to a page about something else. One of the answers was used to
+improve the check, so its 8 statements are not a fair test. The false statement that was partly confirmed ("humans use only
+10 percent of their brains") led to a fix after these runs. This is a small trial, not a measure of accuracy.
 
 ## How it works
 
