@@ -42,22 +42,26 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-A correction uses only words that stand in the source. The corrected statement then has to pass the same check as any
-other, and sources that disagree give no correction. For health, law and money, two independent sources must agree.
-Often there is none, for example for a myth, where no single word is wrong. How often the corrections are right has not
-been measured yet.
+A correction uses only words that stand in a source, and the check shows you where. The model may suggest what is right,
+but code then looks for a passage that says so, and the corrected statement has to pass the same check as any other.
+Sources that disagree give no correction. For health, law and money, two independent sources must agree. Often there is
+none, for example for a myth, where no single word is wrong.
 
-**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on 24 statements with known answers, written by an AI
-and [not used to improve the check](evals/third.json). One run, 10 to 14 minutes for each answer of 8 statements.
+**Measured on 27 December 2026** in LM Studio on a home PC, on 88 statements with known answers, written by an AI. One run
+for each model, 5 to 17 minutes for each answer of 8 statements.
 
-| | Confirmed | Partly confirmed | No support found | Contradicted |
-|---|---|---|---|---|
-| 12 true statements | 8 | 4 | 0 | 0 |
-| 12 false statements | 0 | 1 | 5 | 6 |
+| | Confirmed | Partly confirmed | No support found | Contradicted | Not checked |
+|---|---|---|---|---|---|
+| Qwen3 30B A3B, 44 true | 36 | 7 | 1 | 0 | 0 |
+| Qwen3 30B A3B, 44 false | 0 | 1 | 4 | 39 | 0 |
+| Gemma 4 E4B, 44 true | 31 | 11 | 2 | 0 | 0 |
+| Gemma 4 E4B, 44 false | 0 | 4 | 13 | 24 | 3 |
 
-- No false statement was confirmed, and no true one was called contradicted. With 24 statements, luck plays a part.
-- About half of the false statements get "no support found" instead of "contradicted". Take that mark as a warning.
-- Both invented links were found, and so were all 3 links to a page about something else.
+- No false statement was confirmed, and no true one was called contradicted. Luck plays a part in a test this small.
+- The check was improved with the results on 64 of these statements, so new ones may do worse. On the 24 that were
+  [kept apart](evals/third.json), Qwen contradicted 10 of 12 false statements and Gemma 7.
+- With Gemma, 17 false statements got "no support found" or "partly confirmed". Take those marks as a warning.
+- All 9 invented links were found, and so were all 11 links to a page about something else.
 
 An earlier version confirmed that "a marathon is about 26 kilometres long", because sources say 26 miles. Units are now
 compared. The results of [earlier versions](evals/results) are kept, with the [first](evals/first.json) and

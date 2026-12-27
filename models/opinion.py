@@ -94,7 +94,7 @@ class ClashOutput(AgentOutput):
 class Replacement(AgentOutput):
     pair: int
     wrong: str = Field("", description="The words of the claim that are wrong, copied exactly, as few as possible")
-    right: str = Field("", description="The words of the passage that belong there, copied exactly")
+    right: str = Field("", description="The words that belong there")
 
 
 class ReplacementOutput(AgentOutput):

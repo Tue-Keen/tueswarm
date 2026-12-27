@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
-from agents.answer_checker import holds, replaced, settle
+from agents.answer_checker import holds, replaced, says, settle
 from evals.score import KEY, corrections, table
 from models.claim import Claim, Evidence
 from models.opinion import Correction, Opinion
@@ -20,41 +22,35 @@ MARATHON = "A marathon is about 26 kilometres long"
 
 
 @pytest.mark.parametrize(
-    ("claim", "passage", "wrong", "right", "becomes"),
+    ("claim", "wrong", "right", "becomes"),
     [
-        (TITANIC, "She sank on 15 April 1912.", "1915", "1912", "The Titanic sank in 1912"),
-        (TITANIC, "She sank on 15 April 1912.", "1915.", '"1912"', "The Titanic sank in 1912"),
-        ("Spiders have six legs", "All spiders have eight legs.", "six", "eight", "Spiders have eight legs"),
-        (MARATHON, "It is 42.195 km long.", "26 kilometres", "42.195 km", "A marathon is about 42.195 km long"),
-        ("Sydney is the capital of Australia", "Its capital is Canberra.", "Sydney", "Canberra", None),
-        # The right words must stand in the passage, as whole words.
-        (TITANIC, "She sank long ago.", "1915", "1912", None),
-        (TITANIC, "Ship number 19123.", "1915", "1912", None),
-        (TITANIC, "It weighed 1.1912 kg.", "1915", "1912", None),
-        # The wrong ones in the claim, once.
-        (TITANIC, "She sank in 1912.", "1916", "1912", None),
-        ("From 1915 to 1915", "In 1912.", "1915", "1912", None),
+        (TITANIC, "1915", "1912", "The Titanic sank in 1912"),
+        (TITANIC, "1915.", '"1912"', "The Titanic sank in 1912"),
+        ("Spiders have six legs", "six", "eight", "Spiders have eight legs"),
+        (MARATHON, "26 kilometres", "42.195 km", "A marathon is about 42.195 km long"),
+        ("Sydney is the capital of Australia", "Sydney", "Canberra", "Canberra is the capital of Australia"),
+        # The wrong words must stand in the claim, once.
+        (TITANIC, "1916", "1912", None),
+        ("From 1915 to 1915", "1915", "1912", None),
         # Like for like.
-        (TITANIC, "The ship had 2,224 people on board.", "1915", "2,224", None),
-        (TITANIC, "She sank in the Atlantic.", "1915", "the Atlantic", None),
+        (TITANIC, "1915", "2,224", None),
+        (TITANIC, "1915", "the Atlantic", None),
+        ("Marie Curie won three Nobel Prizes", "three", "one", None),
         # Nothing to replace, everything replaced, or words that are more than words.
-        (TITANIC, "The Titanic sank.", "1915", "", None),
-        (TITANIC, "It was in 1912.", TITANIC, "It was in 1912", None),
-        (TITANIC, "See [1912](http://bad.example).", "1915", "[1912](http://bad.example)", None),
-        (
-            TITANIC,
-            "In 1912, as each of the many books about it says.",
-            "1915",
-            "1912, as each of the many books about it",
-            None,
-        ),
+        (TITANIC, "1915", "", None),
+        (TITANIC, TITANIC, "It was in 1912", None),
+        (TITANIC, "1915", "[1912](http://bad.example)", None),
+        (TITANIC, "1915", "1912, as each of the many books about it", None),
     ],
 )
-def test_words_that_may_be_replaced(claim, passage, wrong, right, becomes):
-    if claim.startswith("Sydney"):
-        becomes = "Canberra is the capital of Australia"
-    new = replaced(Claim(text=claim), passage, wrong, right)
+def test_words_that_may_be_replaced(claim, wrong, right, becomes):
+    new = replaced(Claim(text=claim), wrong, right)
     assert (new[0].text if new else None) == becomes
+
+
+def test_the_right_words_must_stand_in_the_source():
+    assert says("She sank on 15 April 1912.", "1912") and says("It is 42.195 km long", "42.195 KM")
+    assert not any(says(text, "1912") for text in ("She sank long ago.", "Ship 19123.", "It weighed 1.1912 kg."))
 
 
 @pytest.mark.parametrize(
@@ -62,13 +58,7 @@ def test_words_that_may_be_replaced(claim, passage, wrong, right, becomes):
     [
         ("The Titanic sank in 1912", "The Titanic sank in April 1912.", "1915", "all", True),
         ("The Titanic sank in 1912", "The Titanic sank in April 1912.", "1915", "part", False),
-        (
-            "Canberra is the capital of Australia",
-            "The capital of Australia is Canberra, not Sydney.",
-            "Sydney",
-            "all",
-            True,
-        ),
+        ("Canberra is the capital", "The capital is Canberra, not Sydney.", "Sydney", "all", True),
         ("Canberra is the capital of Australia", "It is a myth that Canberra is the capital.", "Sydney", "all", False),
         # The number of the passage with the unit of the claim.
         ("A marathon is about 26.2 kilometres long", "A marathon is 26.2 miles long.", "26", "all", False),
@@ -100,7 +90,7 @@ def test_sources_must_agree():
 
 
 def test_health_needs_two_sources():
-    assert settled(["20 mg"], category="health") is None
+    assert settled(["20 mg"], category="health") is None and settled(["8"], category="scientific")
     assert settled(["20 mg", "20 mg"], category="health")
 
 
@@ -149,6 +139,24 @@ def test_without_a_sure_correction_the_statement_stays_contradicted(service, mod
     run, result = check(service)
     assert result.claims[1].status == "CONTRADICTED" and not result.opinion.corrections
     assert "The answer, corrected" not in service.export(run.id, "md")[0].decode()
+
+
+def test_a_better_passage_is_found_and_shown(service, model):  # noqa: F811
+    """The judge doubts because of a passage that says nothing useful. The page also says what is right."""
+    first = model.replies["Fact Checking Agent"]
+
+    def judge(prompt: str, call: int) -> dict:
+        if "Claim: In 2019, 55%" not in prompt:
+            return first(prompt, call)
+        pairs = re.findall(r"Pair (\d+)\. Claim: (.*)\nSource: .*\nPassage: (.*)", prompt)
+        poor = [(n, "contradicts" if "55%" in c and "30%" not in p else "nothing") for n, c, p in pairs]
+        return {"answers": [{"pair": int(n), "shows": shows} for n, shows in poor]}
+
+    model.replies["Fact Checking Agent"] = judge
+    _, result = check(service)
+    wrong = result.claims[1]
+    assert wrong.status == "CONTRADICTED" and result.opinion.corrections["C2"].right == "30%"
+    assert wrong.evidence and all("30%" in e.quote and e.located for e in wrong.evidence)
 
 
 def test_a_correction_that_the_judge_does_not_see_is_dropped(service, model):  # noqa: F811
