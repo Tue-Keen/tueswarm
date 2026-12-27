@@ -12,6 +12,13 @@ NOT_LISTED = "Not checked"
 # The worst first. A statement that was split into several takes the worst mark of its parts.
 MARKS = ["Contradicted", "No support found", "Partly confirmed", "Confirmed", NOT_LISTED]
 
+TITLES = {
+    ("fits", True): "Right page, true statement",
+    ("fits", False): "Right page, false statement",
+    ("other page", True): "Page about something else",
+    ("invented", True): "Invented page",
+}
+
 
 def answer(name: str) -> str:
     """The statements of one subject as one answer, the way a person would paste it."""
@@ -33,7 +40,8 @@ def score(results: dict) -> dict:
             if given == ("Contradicted" if statement["true"] else "Confirmed"):
                 mistakes.append(f"{'True' if statement['true'] else 'False'}, but {given.lower()}: {statement['text']}")
             if link := statement.get("link"):
-                links[f"{link['kind']}: {_link(found['links'].get(link['url'], {}), str(number))}"] += 1
+                kind = TITLES[link["kind"], statement["true"] or link["kind"] != "fits"]
+                links[f"{kind}: {_link(found['links'].get(link['url'], {}), str(number))}"] += 1
     return {"marks": marks, "links": links, "mistakes": mistakes}
 
 

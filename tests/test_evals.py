@@ -48,8 +48,8 @@ def test_a_perfect_result():
     assert scored["marks"] == {True: Counter({"Confirmed": 20}), False: Counter({"Contradicted": 20})}
     assert not scored["mistakes"] and "| 20 true statements | 0 | 0 | 0 | 20 | 0 |" in table(perfect())
     kinds = Counter(s["link"]["kind"] for s in STATEMENTS if "link" in s)
-    assert scored["links"]["invented: missing"] == kinds["invented"] == 5
-    assert scored["links"]["other page: does not back it"] == kinds["other page"] == 5
+    assert scored["links"]["Invented page: missing"] == kinds["invented"] == 5
+    assert scored["links"]["Page about something else: does not back it"] == kinds["other page"] == 5
 
 
 def test_mistakes_are_named():
