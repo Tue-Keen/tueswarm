@@ -8,7 +8,7 @@ from collections import Counter
 import pytest
 
 from evals.run import run
-from evals.score import KEY, answer, mark, score, table
+from evals.score import KEY, SETS, answer, mark, report, score, table
 from tools.answer_text import split_answer
 
 STATEMENTS = [s for rows in KEY.values() for s in rows]
@@ -31,9 +31,9 @@ def perfect() -> dict:
 
 
 def test_the_set_is_balanced_and_explained():
-    assert len(STATEMENTS) == 40 and sum(s["true"] for s in STATEMENTS) == 20
+    assert len(STATEMENTS) == 64 and sum(s["true"] for s in STATEMENTS) == 32
     assert all(s["true"] or s["why"] for s in STATEMENTS)
-    assert len({s["text"] for s in STATEMENTS}) == 40
+    assert len({s["text"] for s in STATEMENTS}) == 64
 
 
 @pytest.mark.parametrize("name", KEY)
@@ -45,11 +45,17 @@ def test_each_statement_is_one_sentence_with_its_own_link(name):
 
 def test_a_perfect_result():
     scored = score(perfect())
-    assert scored["marks"] == {True: Counter({"Confirmed": 20}), False: Counter({"Contradicted": 20})}
-    assert not scored["mistakes"] and "| 20 true statements | 0 | 0 | 0 | 20 | 0 |" in table(perfect())
+    assert scored["marks"] == {True: Counter({"Confirmed": 32}), False: Counter({"Contradicted": 32})}
+    assert not scored["mistakes"] and "| 32 true statements | 0 | 0 | 0 | 32 | 0 |" in table(perfect())
     kinds = Counter(s["link"]["kind"] for s in STATEMENTS if "link" in s)
-    assert scored["links"]["Invented page: missing"] == kinds["invented"] == 5
-    assert scored["links"]["Page about something else: does not back it"] == kinds["other page"] == 5
+    assert scored["links"]["Invented page: missing"] == kinds["invented"] == 7
+    assert scored["links"]["Page about something else: does not back it"] == kinds["other page"] == 8
+
+
+def test_the_sets_are_reported_apart():
+    text = report(perfect())
+    assert not SETS["first"].keys() & SETS["second"].keys()
+    assert "| 20 true statements | 0 | 0 | 0 | 20 | 0 |" in text and "| 12 false statements | 12 |" in text
 
 
 def test_mistakes_are_named():

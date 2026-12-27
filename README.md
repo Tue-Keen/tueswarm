@@ -39,18 +39,22 @@ One agent lists the statements, and another compares them with passages. Code ta
 finds every quote in its page, and has each contradiction checked a second time before it is shown. There is no
 overall score, because it would say more than is known.
 
-**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on a [fixed set](evals/statements.json) of 40 statements
-with known answers. The set was written by an AI and was not used to build the check. One run, 5 to 8 minutes per answer.
+**Measured on 26 December 2026** with Gemma 4 E4B in LM Studio, on 64 statements with known answers, written by an AI.
+The check was improved with the [first set](evals/first.json), so only the [second set](evals/second.json) is a fair test.
+One run of each, about 8 minutes per answer.
 
-| | Confirmed | Partly confirmed | No support found | Contradicted | Not checked |
-|---|---|---|---|---|---|
-| 20 true statements | 14 | 5 | 1 | 0 | 0 |
-| 20 false statements | 0 | 9 | 3 | 6 | 2 |
+| | Confirmed | Partly confirmed | No support found | Contradicted |
+|---|---|---|---|---|
+| **Second set:** 12 true statements | 9 | 3 | 0 | 0 |
+| **Second set:** 12 false statements | 1 | 0 | 6 | 5 |
+| First set: 20 true statements | 15 | 3 | 2 | 0 |
+| First set: 20 false statements | 0 | 2 | 8 | 10 |
 
-- No false statement was confirmed, and no true one was called contradicted.
-- **Do not trust "partly confirmed" yet.** With this small model, 9 of the 14 statements with that mark were false, such
-  as "the Titanic sank in 1915".
-- All 5 invented links were found, and so were all 5 links to a page about something else.
+- No true statement was called contradicted.
+- One false statement was confirmed: "a marathon is about 26 kilometres long". It is 26 miles, and the check does not
+  compare units yet.
+- About half of the false statements get "no support found" instead of "contradicted". Take that mark as a warning.
+- All 7 invented links were found, and so were all 8 links to a page about something else.
 
 To measure your own model, or a change to the code, run `python -m evals.run evals/results/NAME.json`. It uses the model
 and search in `.env`.

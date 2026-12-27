@@ -136,6 +136,28 @@ def test_a_denial_is_no_support(service, model, world):
     assert not any("myth" in e.quote for c in result.claims for e in c.evidence)
 
 
+def test_part_of_a_statement_does_not_confirm_it(service, model):
+    model.replies["Fact Checking Agent"] = lambda p, n: {
+        "answers": [{"pair": i, "shows": "part"} for i in range(1, 11)]
+    }
+    model.replies["Second Look Agent"] = lambda p, n: {"answers": []}
+    _, result = check(service)
+    first = result.claims[0]
+    assert first.status == S.UNVERIFIED and not first.evidence
+    assert "No source says all of this" in first.explanation and "[S1" in first.explanation
+
+
+def test_what_is_only_close_gets_a_second_look(service, model):
+    model.replies["Fact Checking Agent"] = lambda p, n: {
+        "answers": [{"pair": i, "shows": "part"} for i in range(1, 11)]
+    }
+    model.replies["Second Look Agent"] = lambda p, n: {
+        "answers": [{"pair": i, "same_thing": True, "both_can_be_true": False} for i in range(1, 11)]
+    }
+    _, result = check(service)
+    assert result.claims[1].status == S.CONTRADICTED
+
+
 def test_a_failed_second_look_accuses_nobody(service, model):
     model.replies["Second Look Agent"] = lambda p, n: "no idea"
     run, result = check(service)
@@ -225,6 +247,11 @@ def test_the_most_important_statements_are_kept():
         ("In 2019 it was 30%", "In 2023 it was 42%", "contradicts", Shows.NOTHING),
         ("In 2023 it was 30%", "In 2023 it was 42%", "contradicts", Shows.DIFFERS),
         ("It was 42%", "It was 42%", "all", Shows.ALL),
+        ("It sank in 1915", "It sank in 1912", "contradicts", Shows.DIFFERS),
+        ("It sank in 1915", "It sank in 1912", "all", Shows.PART),
+        ("It sank in 1912", "It sank on 15 April 1912", "all", Shows.ALL),
+        ("It opened in 1869", "It opened in 1969", "all", Shows.PART),
+        ("In 2023 it was 42%", "It was 42%", "all", Shows.ALL),
     ],
 )
 def test_the_judge_is_made_milder(claim, passage, said, becomes):

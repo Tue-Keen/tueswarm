@@ -1,0 +1,32 @@
+{
+ "science": [
+  {"text": "Water is made of hydrogen and oxygen ([Wikipedia](https://en.wikipedia.org/wiki/Water)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Water", "kind": "fits"}},
+  {"text": "Sound travels faster than light in air.", "true": false, "why": "Light is much faster."},
+  {"text": "The chemical symbol of gold is Au ([Wikipedia](https://en.wikipedia.org/wiki/Gold)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Gold", "kind": "fits"}},
+  {"text": "The speed of light is about 300,000 kilometres per hour ([Wikipedia](https://en.wikipedia.org/wiki/Speed_of_light)).", "true": false, "why": "Per second, not per hour.", "link": {"url": "https://en.wikipedia.org/wiki/Speed_of_light", "kind": "fits"}},
+  {"text": "Diamond is made of carbon ([Wikipedia](https://en.wikipedia.org/wiki/Water)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Water", "kind": "other page"}},
+  {"text": "Dmitri Mendeleev published his first periodic table in 1969 ([Wikipedia](https://en.wikipedia.org/wiki/Dmitri_Mendeleev)).", "true": false, "why": "That was in 1869.", "link": {"url": "https://en.wikipedia.org/wiki/Dmitri_Mendeleev", "kind": "fits"}},
+  {"text": "Helium is lighter than air.", "true": true},
+  {"text": "The double helix structure of DNA was described by Albert Einstein ([Wikipedia](https://en.wikipedia.org/wiki/Einstein_DNA_paper_of_1953)).", "true": false, "why": "By James Watson and Francis Crick, in 1953.", "link": {"url": "https://en.wikipedia.org/wiki/Einstein_DNA_paper_of_1953", "kind": "invented"}}
+ ],
+ "arts": [
+  {"text": "Leonardo da Vinci painted the Mona Lisa ([Wikipedia](https://en.wikipedia.org/wiki/Mona_Lisa)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Mona_Lisa", "kind": "fits"}},
+  {"text": "Vincent van Gogh painted Guernica ([Wikipedia](https://en.wikipedia.org/wiki/Guernica_(Picasso))).", "true": false, "why": "Pablo Picasso painted it.", "link": {"url": "https://en.wikipedia.org/wiki/Guernica_(Picasso)", "kind": "fits"}},
+  {"text": "William Shakespeare wrote Hamlet ([Wikipedia](https://en.wikipedia.org/wiki/Hamlet)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Hamlet", "kind": "fits"}},
+  {"text": "Ludwig van Beethoven was born in 1820 ([Wikipedia](https://en.wikipedia.org/wiki/Ludwig_van_Beethoven)).", "true": false, "why": "He was born in 1770.", "link": {"url": "https://en.wikipedia.org/wiki/Ludwig_van_Beethoven", "kind": "fits"}},
+  {"text": "George Orwell wrote the novel Nineteen Eighty-Four ([Wikipedia](https://en.wikipedia.org/wiki/Mona_Lisa)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Mona_Lisa", "kind": "other page"}},
+  {"text": "The Louvre is in London.", "true": false, "why": "It is in Paris."},
+  {"text": "A standard modern piano has 88 keys.", "true": true},
+  {"text": "The first Harry Potter book was published in 1987 ([Wikipedia](https://en.wikipedia.org/wiki/Harry_Potter_first_edition_of_1987)).", "true": false, "why": "It was published in 1997.", "link": {"url": "https://en.wikipedia.org/wiki/Harry_Potter_first_edition_of_1987", "kind": "invented"}}
+ ],
+ "world": [
+  {"text": "A football team has 11 players on the field.", "true": true},
+  {"text": "A marathon is about 26 kilometres long ([Wikipedia](https://en.wikipedia.org/wiki/Marathon)).", "true": false, "why": "About 42 kilometres, or 26 miles.", "link": {"url": "https://en.wikipedia.org/wiki/Marathon", "kind": "fits"}},
+  {"text": "The first modern Olympic Games were held in Athens in 1896 ([Wikipedia](https://en.wikipedia.org/wiki/1896_Summer_Olympics)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/1896_Summer_Olympics", "kind": "fits"}},
+  {"text": "The official language of Brazil is Spanish ([Wikipedia](https://en.wikipedia.org/wiki/Brazil)).", "true": false, "why": "It is Portuguese.", "link": {"url": "https://en.wikipedia.org/wiki/Brazil", "kind": "fits"}},
+  {"text": "Tokyo is the capital of Japan ([Wikipedia](https://en.wikipedia.org/wiki/Brazil)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Brazil", "kind": "other page"}},
+  {"text": "The euro is the official currency of Switzerland.", "true": false, "why": "It is the Swiss franc."},
+  {"text": "Most of the Amazon rainforest is in Brazil ([Wikipedia](https://en.wikipedia.org/wiki/Amazon_rainforest)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Amazon_rainforest", "kind": "fits"}},
+  {"text": "Mount Everest is in the Andes.", "true": false, "why": "It is in the Himalayas."}
+ ]
+}
