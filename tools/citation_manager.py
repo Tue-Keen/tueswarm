@@ -275,10 +275,11 @@ def remove_unknown_citations(text: str, known: set[str]) -> tuple[str, list[str]
     while text != before:
         before = text
         text = CITATION.sub(fix, normalise_citations(text))
+        text = re.sub(r"!?\[([^\]]*)\]\((?:https?:|www\.)[^)]*\)", r"\1", text)
         unknown += _ADDRESS.findall(text)
         text = _ADDRESS.sub("", text)
-    text = re.sub(r"[ \t]+([.,;:])", r"\1", text)
-    text = re.sub(r"(?<=\S)  +", " ", text)
+        text = re.sub(r"[ \t]+([.,;:])", r"\1", text)
+        text = re.sub(r"(?<=\S)  +", " ", text)
     return text, list(dict.fromkeys(unknown))
 
 
