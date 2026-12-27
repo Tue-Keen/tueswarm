@@ -21,7 +21,7 @@ WEIGHTS = {
 
 _OFFICIAL = re.compile(
     r"(\.gov|\.mil|\.int|\.europa\.eu|\.gov\.[a-z]{2}|\.gc\.ca|\.gouv\.fr)$"
-    r"|(^|\.)(who\.int|oecd\.org|worldbank\.org|imf\.org|un\.org|iea\.org)$"
+    r"|(^|\.)(who\.int|oecd\.org|worldbank\.org|imf\.org|un\.org|iea\.org|nhs\.uk)$"
 )
 _ACADEMIC = re.compile(
     r"(\.edu|\.ac\.[a-z]{2}|\.edu\.[a-z]{2})$"
@@ -34,6 +34,11 @@ _NEWS = re.compile(
     r"propublica\.org|politico\.com|axios\.com)$"
 )
 _REFERENCE = re.compile(r"(^|\.)(wikipedia\.org|britannica\.com)$")
+# Hospitals and associations of doctors, whose pages for patients are checked by them
+_MEDICAL = re.compile(
+    r"(^|\.)(mayoclinic\.org|clevelandclinic\.org|hopkinsmedicine\.org|msdmanuals\.com|merckmanuals\.com|acog\.org|"
+    r"aap\.org|healthychildren\.org|heart\.org|cancer\.org|diabetes\.org|sleepeducation\.org|aasm\.org)$"
+)
 _USER_CONTENT = re.compile(
     r"(^|\.)(medium\.com|substack\.com|reddit\.com|quora\.com|blogspot\.com|wordpress\.com|"
     r"facebook\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|tiktok\.com)$"
@@ -75,6 +80,14 @@ def classify(url: str) -> tuple[SourceType, bool]:
     if _REFERENCE.search(host):
         return SourceType.REFERENCE, False
     return SourceType.OTHER, False
+
+
+def is_known(source: Source) -> bool:
+    """Whether a source is of a kind that answers for what it writes, and not just any site. Never proof."""
+    host = (urlsplit(source.url).hostname or "").lower()
+    kind = source.source_type if source.source_type != SourceType.OTHER else classify(source.url)[0]
+    retracted = any(n.startswith("Retracted") for n in source.credibility_notes)
+    return not retracted and (kind != SourceType.OTHER or bool(_MEDICAL.search(host)))
 
 
 def keywords(text: str) -> set[str]:
