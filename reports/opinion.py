@@ -7,7 +7,7 @@ from collections import Counter
 from models.claim import Claim, VerificationStatus
 from models.opinion import AnswerSentence, CheckedLink, LinkState, Opinion, Shows
 from models.report import ResearchResult
-from tools.answer_text import join_answer, readable, replace_once
+from tools.answer_text import join_answer, replace_once, spoken
 from tools.citation_manager import format_reference, link_citations
 from tools.source_evaluator import DISCLAIMER
 
@@ -91,6 +91,8 @@ def corrected_answer(opinion: Opinion) -> tuple[list[AnswerSentence], int]:
             by_hand += 1
         else:
             sentences[number - 1].text = text
+            row = replace_once(sentences[number - 1].row, correction.wrong, correction.right)
+            sentences[number - 1].row = row or sentences[number - 1].row
             done.add(change)
     return (sentences if done else []), by_hand
 
@@ -141,17 +143,17 @@ def render_opinion(result: ResearchResult, warnings: list[str] | None = None) ->
     parts.append("## The answer, marked")
     by_sentence = claims_of(opinion, result.claims)
     text = ""
-    for sentence in opinion.sentences:
+    for sentence in (s for s in opinion.sentences if not s.is_table_head):
         marks = "".join(f" **({label(c)})**" for c in by_sentence.get(sentence.number, []))
         gap = "\n\n" if "\n" in sentence.lead else " " if text else ""
-        text += f"{gap}{plain(readable(sentence.text))}{marks}"
+        text += f"{gap}{plain(spoken(sentence))}{marks}"
     parts.append(text)
     corrected, by_hand = corrected_answer(opinion)
     if corrected:
         text = ""
-        for sentence in corrected:
+        for sentence in (s for s in corrected if not s.is_table_head):
             gap = "\n\n" if "\n" in sentence.lead else " " if text else ""
-            text += f"{gap}{plain(readable(sentence.text))}"
+            text += f"{gap}{plain(spoken(sentence))}"
         note = f"{CORRECTED_NOTE} {by_hand_note(by_hand)}" if by_hand else CORRECTED_NOTE
         parts += ["## The answer, corrected", f"*{note}*", text]
     if warnings:

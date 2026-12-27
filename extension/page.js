@@ -1,13 +1,16 @@
 // These functions run inside a page, so each one must stand alone.
 
-/** The selected text of a page, with its links written as [words](address). */
+/** The selected text of a page as {text, hidden}. Links are written as [words](address), tables as Markdown.
+ *  `hidden` counts the source labels that show their address only after a click, as ChatGPT has them. */
 export function selectionWithLinks() {
   const field = document.activeElement;
   if (field && typeof field.selectionStart === "number" && field.selectionEnd > field.selectionStart) {
-    return field.type === "password" ? "" : field.value.slice(field.selectionStart, field.selectionEnd);
+    const text = field.type === "password" ? "" : field.value.slice(field.selectionStart, field.selectionEnd);
+    return { text, hidden: 0 };
   }
   const selection = window.getSelection();
-  if (!selection || !selection.rangeCount || selection.isCollapsed) return "";
+  if (!selection || !selection.rangeCount || selection.isCollapsed) return { text: "", hidden: 0 };
+  let hidden = 0;
 
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "BUTTON"]);
   const BLOCK = new Set(
@@ -32,6 +35,11 @@ export function selectionWithLinks() {
     if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return "";
     const name = (node.tagName || "").toUpperCase();
     if (SKIP.has(name) || node.hidden) return "";
+    if (name !== "A" && node.getAttribute?.("role") === "button") {
+      if (node.getAttribute("aria-haspopup") === "dialog" && node.textContent.trim()) hidden += 1;
+      return "";
+    }
+    if (name === "TABLE") return table(node);
     if (name === "BR") return "\n";
     const text = [...node.childNodes].map(write).join("");
     if (name === "A") {
@@ -43,6 +51,16 @@ export function selectionWithLinks() {
     if (name === "LI") return `\n- ${text.trim()}\n`;
     if (PARAGRAPH.has(name)) return `\n\n${text.trim()}\n\n`;
     return BLOCK.has(name) ? `\n${text.trim()}\n` : text;
+  }
+
+  function table(node) {
+    const rows = [...node.querySelectorAll("tr")].map((row) =>
+      [...row.children].map((cell) => write(cell).replace(/\s+/g, " ").replace(/\|/g, "/").trim()),
+    );
+    if (!rows.length) return "";
+    const lines = rows.map((cells) => `| ${cells.join(" | ")} |`);
+    lines.splice(1, 0, `|${" --- |".repeat(rows[0].length)}`);
+    return `\n\n${lines.join("\n")}\n\n`;
   }
 
   const parts = [];
@@ -58,12 +76,13 @@ export function selectionWithLinks() {
     }
     parts.push(write(part));
   }
-  return parts
+  const text = parts
     .join("\n")
     .replace(/[ \t]*\n[ \t]*/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/ {2,}/g, " ")
     .trim();
+  return { text, hidden };
 }
 
 /** Put a text in tueswarm's box, as if it had been pasted. Waits while the page loads or asks for a password. */

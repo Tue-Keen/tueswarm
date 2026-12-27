@@ -22,7 +22,9 @@ PAGE = """<!doctype html><title>An AI's answer</title>
  <a href="https://en.wikipedia.org/wiki/Python_(programming_language)">Wikipedia</a>.</p>
 <ul><li>It was big <a href="https://www.google.com/url?q=https%3A%2F%2Fa.example%2Fbig&sa=D">[2]</a></li>
 <li>It was <a href="javascript:alert(1)">fast</a></li></ul><button>Copy</button><script>var x = 1</script>
-<p>See <a href="/help">help</a>.</p></div><p id="after">Not selected.</p>"""
+<p>See <a href="/help">help</a>.</p>
+<table><tr><th><p>Ship</p></th><th><p>Sank</p></th></tr><tr><td><p>Titanic</p></td><td><p><b>1915</b></p></td></tr></table>
+<p>Many died.<span role="button" aria-haspopup="dialog"><span>Great Ascents</span> <span>+4</span></span></p></div><p id="after">Not selected.</p>"""
 EXPECTED = """Ships
 
 The Titanic sank in 1915 [Wikipedia](https://en.wikipedia.org/wiki/Python_(programming_language)).
@@ -31,7 +33,13 @@ The Titanic sank in 1915 [Wikipedia](https://en.wikipedia.org/wiki/Python_(progr
 
 - It was fast
 
-See [help](https://chat.example/help)."""
+See [help](https://chat.example/help).
+
+| Ship | Sank |
+| --- | --- |
+| Titanic | 1915 |
+
+Many died."""
 
 
 def test_the_extension_asks_for_little():
@@ -102,6 +110,9 @@ def test_from_a_selected_answer_to_a_filled_box(launch, browser):  # noqa: F811
     box.wait_for()
     tab.wait_for_function("document.querySelector('textarea').value.length > 0")
     assert box.input_value() == EXPECTED
+    worker = browser.service_workers[0]
+    title = "async () => { const all = await chrome.tabs.query({}); return Promise.all(all.map((t) => chrome.action.getTitle({ tabId: t.id }))) }"
+    assert any("1 source labels hide" in t for t in worker.evaluate(title))
     # Nothing has started, and the text is in no address.
     assert tab.url == "http://localhost:8501/?view=check"
     assert tab.evaluate("document.querySelectorAll('textarea').length") == 1

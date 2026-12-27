@@ -11,7 +11,7 @@ from models.claim import HIGH_STAKES, Claim, ClaimCategory, Evidence, Verificati
 from models.opinion import AnswerClaims, AnswerSentence, ClashOutput, Correction, ReplacementOutput, Shows
 from models.research import PairOutput
 from models.source import ContentStatus
-from tools.answer_text import find_once, readable
+from tools.answer_text import find_once, spoken
 from tools.citation_manager import SourceRegistry
 from tools.numbers import amounts_in, matches, measures_in, other_amount, values_in, wrong_unit
 from tools.passages import sentences, stem, terms
@@ -104,11 +104,20 @@ def pairs_task(pairs: list[Pair], registry: SourceRegistry) -> str:
 
 
 def reading_task(parts: list[AnswerSentence], question: str, most: int) -> str:
-    lines = "\n".join(f"{s.number}. {readable(s.text)}" for s in parts if not s.is_reference)
+    lines = "\n".join(f"{s.number}. {spoken(s)}" for s in parts if not s.is_reference and not s.is_table_head)
     asked = f"The question that was asked: {question}\n\n" if question else ""
     return f"{asked}Give at most {most} statements, the most important first.\n\n" + wrap_untrusted(
         [("The answer, one numbered sentence per line", lines)]
     )
+
+
+# "For more information, see NASA" and "Source: Mayo Clinic" say nothing that a source could confirm.
+_POINTER = re.compile(
+    r"^\W*(?:sources?|references?|further reading|see also)\s*:|\bplease note\b|\byou can (?:refer|turn) to\b"
+    r"|\bfor (?:the )?(?:more|most|further|additional)\b.{0,60}\b(?:information|details?|reading|guidance)\b"
+    r"|\bsearching (?:for )?[\"'\u2018\u201c].{1,80}\bwill (?:provide|give|show|find)\b",
+    re.IGNORECASE,
+)
 
 
 def claims_from(
@@ -118,7 +127,7 @@ def claims_from(
 
     Also returns how many usable statements were left out because there were more than ``most``.
     """
-    texts = {s.number: readable(s.text) for s in parts if not s.is_reference}
+    texts = {s.number: spoken(s) for s in parts if not s.is_reference and not s.is_table_head}
     everything = " ".join(texts.values())
     kept: list[tuple[Claim, int, str]] = []
     for item in output.claims:
@@ -126,9 +135,13 @@ def claims_from(
         # The names that replace "it" come from elsewhere in the answer, but most words must be there.
         if not wanted or 2 * len(wanted & set(terms(said))) < len(wanted) or not numbers_shown(item.text, said):
             continue
-        if _reversed(item.text, said) or any(wanted == set(terms(c.text)) for c, _, _ in kept):
+        if (
+            _POINTER.search(item.text)
+            or _reversed(item.text, said)
+            or any(wanted == set(terms(c.text)) for c, _, _ in kept)
+        ):
             continue
-        text = _named(" ".join(item.text.split()), item.subject.strip(), everything)
+        text = _named(without_conversion(" ".join(item.text.split())), item.subject.strip(), everything)
         claim = Claim(text=text, category=item.category, importance=item.importance, found_by=READER.name)
         kept.append((claim, item.sentence, re.sub(r"\s+", " ", item.search_query).strip()))
     rank = {"high": 0, "medium": 1, "low": 2}
@@ -159,8 +172,40 @@ def _named(text: str, subject: str, answer: str) -> str:
     pronoun = re.fullmatch(r"(?i)it|its|they|their|he|she|his|her|this|that", subject)
     if not opening or not subject or pronoun or subject.lower() not in answer.lower():
         return text
+    # "It protects the telescope" is not about the telescope, so the model took the wrong subject.
+    if re.search(rf"\b{re.escape(subject.split()[-1])}\b", text[opening.end() :], re.IGNORECASE):
+        return text
     owner = f"{subject}'" if subject.endswith("s") else f"{subject}'s"
     return (subject if opening.group(1) else owner) + text[opening.end() :]
+
+
+# In metres, and in kilograms
+_SIZES = (
+    {"km": 1000, "mile": 1609.344, "m": 1, "foot": 0.3048, "cm": 0.01, "inch": 0.0254},
+    {"kg": 1, "pound": 0.45359, "tonne": 1000},
+)
+
+
+def without_conversion(text: str) -> str:
+    """Without the same measure in another unit: "6.5 metres (21.3 feet)" says one thing, not two.
+
+    Sources round the second number in their own way. One that does not fit the first stays, to be checked.
+    """
+
+    def shorten(match: re.Match) -> str:
+        one, other = measures_in(match[1]), measures_in(match[2])
+        if len(one) != 1 or len(other) != 1:
+            return match[0]
+        (unit, values), (unit2, values2) = next(iter(one.items())), next(iter(other.items()))
+        if unit == unit2 or len(values) != 1 or len(values2) != 1:
+            return match[0]
+        sizes = next((table for table in _SIZES if unit in table and unit2 in table), None)
+        if not sizes:
+            return match[0]
+        size, size2 = min(values) * sizes[unit], min(values2) * sizes[unit2]
+        return match[1] if abs(size - size2) <= 0.05 * abs(size) else match[0]
+
+    return re.sub(r"(\d[\d.,]*(?: (?:thousand|million|billion))?[ -]?[A-Za-z]+) \((\d[^()]{1,40})\)", shorten, text)
 
 
 def _years(text: str) -> set[str]:
@@ -232,10 +277,48 @@ def dates(claim: str) -> set[str]:
     return years if years and not amounts_in(re.sub("|".join(years), "", claim)) else set()
 
 
+_PLANNED = re.compile(
+    r"\b(?:targeted|targeting|planned|scheduled|slated|expected|due|set|aims?|plans|hopes?) (?:to|for|on)\b"
+    r"|\b(?:target|planned|scheduled|expected) (?:\w+ )?date\b|\bas the (?:\w+ )?date (?:for|of)\b|\bahead of\b"
+    r"|\bsets? \w+ \d+ (?:launch|opening|release)\b|\bwill (?!not\b)[a-z]+",
+    re.IGNORECASE,
+)
+
+
+def only_planned(claim: str, passage: str) -> bool:
+    """Whether a passage only announced for a year what the claim says happened then. Plans change."""
+    years = _years(claim)
+    if not years or _PLANNED.search(claim):
+        return False
+    dated = [s for s in sentences(passage) if years & _years(s)]
+    return bool(dated) and all(_PLANNED.search(s) for s in dated)
+
+
+_HIGHEST = (
+    "largest|biggest|highest|tallest|longest|oldest|fastest|smallest|hottest|coldest|deepest|heaviest|strongest|richest"
+    "|youngest|shortest|lowest|busiest|deadliest|greatest|brightest|closest|nearest|only|best|worst|leading|main"
+)
+_SUPERLATIVE = re.compile(
+    rf"\bthe (?:\w+ )?(?:most|least) [a-z]+|\b(?:the|its|[a-z]+'s) (?:\w+[ -])?(?:{_HIGHEST})\b", re.IGNORECASE
+)
+_ALSO_SUPERLATIVE = re.compile(
+    r"\b(?:most|least|\w{2,}est|only|best|worst|leading|main|primary|top|record|first|unmatched|ever|"
+    r"(?:no|any|every) other)\b",
+    re.IGNORECASE,
+)
+
+
+def degree_shown(claim: str, passage: str) -> bool:
+    """A passage that says "a cause" does not show "the most common cause"."""
+    return not _SUPERLATIVE.search(claim) or _ALSO_SUPERLATIVE.search(passage) is not None
+
+
 def cautious(answer: str, pair: Pair) -> Shows:
     """The judge's answer for a pair, made milder where the words themselves do not carry it."""
     claim, _, passage = pair
     if answer == Shows.ALL and not (numbers_shown(claim.text, passage) and outcome_shown(claim.text, passage)):
+        return Shows.PART
+    if answer == Shows.ALL and (only_planned(claim.text, passage) or not degree_shown(claim.text, passage)):
         return Shows.PART
     if answer == Shows.ALL and (dates(claim.text) - _years(passage) or wrong_unit(claim.text, passage)):
         return Shows.PART

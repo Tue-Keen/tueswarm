@@ -18,6 +18,10 @@ class AnswerSentence(BaseModel):
     tail: str = ""
     links: list[str] = Field(default_factory=list)
     is_reference: bool = False
+    # A row of a table in words, with the names of its columns. Its own text says little: "| Height | 8,849 m |".
+    row: str = ""
+    # The top of a table, which is in the words of its rows
+    is_table_head: bool = False
 
 
 class LinkState(StrEnum):

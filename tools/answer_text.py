@@ -31,7 +31,7 @@ def split_answer(text: str) -> list[AnswerSentence]:
     for line in re.findall(r"[^\n]*\n|[^\n]+$", text):
         start = _LINE_START.match(line).end()
         lead, rest = lead + line[:start], line[start:]
-        for piece in _detach(_pieces(rest)):
+        for piece in [rest] if _cells(rest) else _detach(_pieces(rest)):
             body = piece.rstrip()
             if not body:
                 lead += piece
@@ -45,6 +45,7 @@ def split_answer(text: str) -> list[AnswerSentence]:
     if lead and found:
         found[-1].tail = lead
     _attach_links(found)
+    _read_tables(found)
     return found
 
 
@@ -84,6 +85,44 @@ def _citation_end(piece: str) -> int:
         if not depth:
             return place + 1 if "http" in piece[:place] else 0
     return 0
+
+
+def _cells(line: str) -> list[str]:
+    """The cells of a table row, as Markdown or as a copied table with tabs. Empty if it is no row."""
+    line = line.strip(" \n")
+    if re.fullmatch(r"\|.+\|", line):
+        return [c.strip() for c in re.split(r"(?<!\\)\|", line[1:-1])]
+    return [c.strip() for c in line.split("\t")] if "\t" in line.strip() else []
+
+
+def _read_tables(sentences: list[AnswerSentence]) -> None:
+    """Give each row of a table the names of its columns, so that it can be understood without the rest."""
+    place = 0
+    while place < len(sentences):
+        end = place + 1
+        while end < len(sentences) and _cells(sentences[end].text) and sentences[end].lead.count("\n") == 1:
+            end += 1
+        table = sentences[place:end]
+        rows = [_cells(s.text) for s in table]
+        place = end
+        ruled = len(rows) > 2 and all(re.fullmatch(r":?-+:?", c) for c in rows[1])
+        if not rows[0] or not (ruled or (len(rows) > 1 and "\t" in table[0].text)):
+            continue
+        # An empty first cell is lost where a copied table begins with a tab.
+        head = ([""] if len(rows[0]) == len(rows[-1]) - 1 else []) + rows[0]
+        for number, (sentence, cells) in enumerate(zip(table, rows, strict=True)):
+            if number < 1 + ruled:
+                sentence.is_table_head = True
+            elif len(cells) == len(head) or (not ruled and len(cells) == len(head) - 1):
+                # Without rules, an empty last cell is only a tab at the end of the line.
+                sentence.row = _row_in_words(head, cells + [""] * (len(head) - len(cells)))
+
+
+def _row_in_words(head: list[str], cells: list[str]) -> str:
+    # "1953" alone could be anything, but "Year 1953" could not.
+    label = f"{head[0]} {cells[0]}" if re.match(r"\W?\d", cells[0]) else cells[0]
+    told = [f"{name}: {cell}" if name else cell for name, cell in zip(head[1:], cells[1:], strict=True) if cell]
+    return readable(f"{label}. {'; '.join(told)}" if label.strip() else "; ".join(told))
 
 
 def _has_words(text: str) -> bool:
@@ -155,6 +194,11 @@ def _notes(text: str) -> list[int]:
             if ends and ends[-1] - ends[0] <= 20:
                 numbers += range(ends[0], ends[-1] + 1)
     return numbers
+
+
+def spoken(sentence: AnswerSentence) -> str:
+    """A sentence as a person reads it, or a row of a table in words."""
+    return sentence.row or readable(sentence.text)
 
 
 def readable(text: str) -> str:

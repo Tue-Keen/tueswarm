@@ -32,7 +32,7 @@ from reports.opinion import (
     unfit_links,
 )
 from services.research_service import NotConfigured, QueueFull, ResearchService
-from tools.answer_text import readable, replace_once
+from tools.answer_text import replace_once, spoken
 from tools.citation_manager import link_citations
 
 COLOUR = {
@@ -204,7 +204,7 @@ def _marked(result: ResearchResult) -> None:
     by_sentence = claims_of(result.opinion, result.claims)
     missing = {k.url for k in result.opinion.links if k.state == LinkState.MISSING}
     text = ""
-    for sentence in result.opinion.sentences:
+    for sentence in (s for s in result.opinion.sentences if not s.is_table_head):
         marks = "".join(f" {_badge(c)}" for c in by_sentence.get(sentence.number, []))
         if missing & set(sentence.links):
             marks += " :red-badge[:material/link_off: Link does not exist]"
@@ -225,7 +225,7 @@ def _marked(result: ResearchResult) -> None:
 
 def _proofread(sentence: AnswerSentence, claims: list[Claim], opinion: Opinion) -> str:
     """A sentence with each wrong word struck out and the right one beside it, as on a printer's proof."""
-    text = readable(sentence.text)
+    text = spoken(sentence)
     for claim in claims:
         if found := opinion.corrections.get(claim.id):
             # Marks that no answer contains, because literal() would escape real ones
