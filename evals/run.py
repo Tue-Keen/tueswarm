@@ -47,6 +47,13 @@ def summary(result: ResearchResult) -> dict:
     }
 
 
+def dump(saved: dict) -> str:
+    """One line for each answer, so that a new result is a short change to review."""
+    answers = ",\n".join(f"  {json.dumps(n)}: {json.dumps(a, ensure_ascii=False)}" for n, a in saved["answers"].items())
+    head = {k: v for k, v in saved.items() if k != "answers"}
+    return f'{json.dumps(head)[:-1]}, "answers": {{\n{answers}\n}}}}\n'
+
+
 def run(path: Path, settings: Settings, make_service=ResearchService) -> dict:
     if path.exists():
         saved = json.loads(path.read_text(encoding="utf-8"))
@@ -70,7 +77,7 @@ def run(path: Path, settings: Settings, make_service=ResearchService) -> dict:
                     "warnings": progress.warnings,
                 }
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+                path.write_text(dump(saved), encoding="utf-8", newline="\n")
                 print(f"{name}: done in {saved['answers'][name]['seconds']} s", flush=True)
         finally:
             service.close()
