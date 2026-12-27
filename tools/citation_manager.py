@@ -257,6 +257,9 @@ def normalise_citations(text: str) -> str:
     return _LOOSE.sub(rewrite, text)
 
 
+_ADDRESS = re.compile(r"https?://[^\s)\]>]+")
+
+
 def remove_unknown_citations(text: str, known: set[str]) -> tuple[str, list[str]]:
     """Strip citations to ids that are not in the registry, and any URLs the model typed."""
     unknown: list[str] = []
@@ -270,9 +273,10 @@ def remove_unknown_citations(text: str, known: set[str]) -> tuple[str, list[str]
 
     text = CITATION.sub(fix, text)
     text = re.sub(r"!?\[([^\]]*)\]\((?:https?:|www\.)[^)]*\)", r"\1", text)
-    for url in re.findall(r"https?://[^\s)\]>]+", text):
-        unknown.append(url)
-        text = text.replace(url, "")
+    # Again until none is left: what stands around an address can form a new one.
+    while found := _ADDRESS.findall(text):
+        unknown += found
+        text = _ADDRESS.sub("", text)
     text = re.sub(r"[ \t]+([.,;:])", r"\1", text)
     text = re.sub(r"(?<=\S)  +", " ", text)
     return text, list(dict.fromkeys(unknown))
