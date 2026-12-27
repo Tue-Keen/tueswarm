@@ -36,7 +36,8 @@ Paste an answer from ChatGPT, Gemini, Claude or any other AI under **Check an an
 3. **Marks each statement** as confirmed, partly confirmed, contradicted, or without support, with the source's own words.
 4. **Says what is right instead**, such as "1912", not "1915", and gives you a corrected copy of the answer.
 
-You see the links within seconds, and each group of statements as soon as it has been judged.
+You see the links within seconds, and each group of statements as soon as it has been judged. On the home PC
+below, the links took 3 to 6 seconds, the first statements about 3.5 to 5 minutes, and a whole check 9 to 12 minutes.
 
 ![A checked answer](docs/images/second-opinion.png)
 
