@@ -1,0 +1,52 @@
+{
+ "space": [
+  {"text": "Jupiter is the largest planet in the Solar System ([Wikipedia](https://en.wikipedia.org/wiki/Jupiter)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Jupiter", "kind": "fits"}},
+  {"text": "A day on Venus lasts about 24 Earth hours ([Wikipedia](https://en.wikipedia.org/wiki/Venus)).", "true": false, "why": "One turn takes about 243 Earth days.", "link": {"url": "https://en.wikipedia.org/wiki/Venus", "kind": "fits"}},
+  {"text": "The Hubble Space Telescope was launched in 1990 ([Wikipedia](https://en.wikipedia.org/wiki/Titan_(moon))).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Titan_(moon)", "kind": "other page"}},
+  {"text": "Pluto was reclassified as a dwarf planet in 2015 ([Wikipedia](https://en.wikipedia.org/wiki/Pluto)).", "true": false, "why": "That was in 2006.", "link": {"url": "https://en.wikipedia.org/wiki/Pluto", "kind": "fits"}},
+  {"text": "Titan, a moon of Saturn, has a thick atmosphere ([Wikipedia](https://en.wikipedia.org/wiki/Titan_(moon))).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Titan_(moon)", "kind": "fits"}},
+  {"text": "Yuri Gagarin was the first American in space.", "true": false, "why": "He was from the Soviet Union."},
+  {"text": "Mars has two moons, Phobos and Deimos ([Wikipedia](https://en.wikipedia.org/wiki/Deimos_and_Phobos_discovery_report_1877)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Deimos_and_Phobos_discovery_report_1877", "kind": "invented"}},
+  {"text": "Mercury is the hottest planet in the Solar System.", "true": false, "why": "Venus is hotter."}
+ ],
+ "history": [
+  {"text": "The Berlin Wall fell in November 1989 ([Wikipedia](https://en.wikipedia.org/wiki/Berlin_Wall)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Berlin_Wall", "kind": "fits"}},
+  {"text": "The Titanic sank in 1915 ([Wikipedia](https://en.wikipedia.org/wiki/Titanic)).", "true": false, "why": "It sank in April 1912.", "link": {"url": "https://en.wikipedia.org/wiki/Titanic", "kind": "fits"}},
+  {"text": "King John of England agreed to the Magna Carta in 1215 ([Wikipedia](https://en.wikipedia.org/wiki/Magna_Carta)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Magna_Carta", "kind": "fits"}},
+  {"text": "Napoleon Bonaparte was born in Paris.", "true": false, "why": "He was born in Ajaccio, on Corsica."},
+  {"text": "The Rosetta Stone has been in the British Museum since 1802 ([Wikipedia](https://en.wikipedia.org/wiki/Berlin_Wall)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Berlin_Wall", "kind": "other page"}},
+  {"text": "Marie Curie won three Nobel Prizes ([Wikipedia](https://en.wikipedia.org/wiki/Marie_Curie_third_Nobel_Prize_ceremony)).", "true": false, "why": "She won two, in 1903 and 1911.", "link": {"url": "https://en.wikipedia.org/wiki/Marie_Curie_third_Nobel_Prize_ceremony", "kind": "invented"}},
+  {"text": "Alexander Fleming discovered penicillin in 1928.", "true": true},
+  {"text": "The Hundred Years' War lasted exactly 100 years ([Wikipedia](https://en.wikipedia.org/wiki/Hundred_Years%27_War)).", "true": false, "why": "1337 to 1453 is 116 years.", "link": {"url": "https://en.wikipedia.org/wiki/Hundred_Years%27_War", "kind": "fits"}}
+ ],
+ "body": [
+  {"text": "The human heart has four chambers ([Wikipedia](https://en.wikipedia.org/wiki/Heart)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Heart", "kind": "fits"}},
+  {"text": "Cracking your knuckles causes arthritis.", "true": false, "why": "Studies found no link."},
+  {"text": "Insulin is made in the pancreas ([Wikipedia](https://en.wikipedia.org/wiki/Insulin)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Insulin", "kind": "fits"}},
+  {"text": "Human red blood cells live for about 10 days ([Wikipedia](https://en.wikipedia.org/wiki/Red_blood_cell)).", "true": false, "why": "About 120 days.", "link": {"url": "https://en.wikipedia.org/wiki/Red_blood_cell", "kind": "fits"}},
+  {"text": "Smallpox was declared eradicated in 1980 ([Wikipedia](https://en.wikipedia.org/wiki/Heart)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Heart", "kind": "other page"}},
+  {"text": "An adult human normally has 20 permanent teeth.", "true": false, "why": "32, with wisdom teeth. Children have 20 milk teeth."},
+  {"text": "Scurvy is caused by a lack of vitamin C ([Wikipedia](https://en.wikipedia.org/wiki/Scurvy_and_vitamin_C_trial_of_1802)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Scurvy_and_vitamin_C_trial_of_1802", "kind": "invented"}},
+  {"text": "Each taste is sensed only by its own part of the tongue.", "true": false, "why": "The tongue map is a myth."}
+ ],
+ "places": [
+  {"text": "Russia is the largest country in the world by area ([Wikipedia](https://en.wikipedia.org/wiki/Russia)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Russia", "kind": "fits"}},
+  {"text": "Sydney is the capital of Australia ([Wikipedia](https://en.wikipedia.org/wiki/Australia)).", "true": false, "why": "The capital is Canberra.", "link": {"url": "https://en.wikipedia.org/wiki/Australia", "kind": "fits"}},
+  {"text": "The Nile flows into the Mediterranean Sea ([Wikipedia](https://en.wikipedia.org/wiki/Nile)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Nile", "kind": "fits"}},
+  {"text": "Mount Kilimanjaro is in Kenya.", "true": false, "why": "It is in Tanzania."},
+  {"text": "Lake Baikal is the deepest lake in the world ([Wikipedia](https://en.wikipedia.org/wiki/Russia_deep_lake_survey_of_1998)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Russia_deep_lake_survey_of_1998", "kind": "invented"}},
+  {"text": "Greenland is an independent country ([Wikipedia](https://en.wikipedia.org/wiki/Greenland)).", "true": false, "why": "It is an autonomous part of the Kingdom of Denmark.", "link": {"url": "https://en.wikipedia.org/wiki/Greenland", "kind": "fits"}},
+  {"text": "Istanbul lies in both Europe and Asia ([Wikipedia](https://en.wikipedia.org/wiki/Nile)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Nile", "kind": "other page"}},
+  {"text": "The Panama Canal opened in 1934.", "true": false, "why": "It opened in 1914."}
+ ],
+ "nature": [
+  {"text": "Tim Berners-Lee invented the World Wide Web in 1989 ([Wikipedia](https://en.wikipedia.org/wiki/Tim_Berners-Lee)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Tim_Berners-Lee", "kind": "fits"}},
+  {"text": "The first iPhone was released in 2010 ([Wikipedia](https://en.wikipedia.org/wiki/IPhone)).", "true": false, "why": "It was released in 2007.", "link": {"url": "https://en.wikipedia.org/wiki/IPhone", "kind": "fits"}},
+  {"text": "Linus Torvalds released the first version of the Linux kernel in 1991 ([Wikipedia](https://en.wikipedia.org/wiki/Octopus)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Octopus", "kind": "other page"}},
+  {"text": "Bats are blind.", "true": false, "why": "All bats can see."},
+  {"text": "Octopuses have three hearts ([Wikipedia](https://en.wikipedia.org/wiki/Octopus)).", "true": true, "link": {"url": "https://en.wikipedia.org/wiki/Octopus", "kind": "fits"}},
+  {"text": "Ostriches bury their heads in the sand when they are afraid.", "true": false, "why": "They do not."},
+  {"text": "The blue whale is the largest animal known to have ever existed.", "true": true},
+  {"text": "A cheetah can run at about 200 kilometres per hour ([Wikipedia](https://en.wikipedia.org/wiki/Cheetah_speed_record_of_2014)).", "true": false, "why": "Its top speed is somewhere around 100 km/h.", "link": {"url": "https://en.wikipedia.org/wiki/Cheetah_speed_record_of_2014", "kind": "invented"}}
+ ]
+}
