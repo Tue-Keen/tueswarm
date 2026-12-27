@@ -53,6 +53,8 @@ sentence = st.lists(words, min_size=10, max_size=15).map(" ".join)
 @example("[S1-S99]")
 @example("https://x.org/ahttps://x.org/a]https://x.org/ahttps://x.org/ahttps://x.org/a")
 @example("hthttps://x.org/a tps://evil.example")
+@example("[S99https://x.org/a]")
+@example("[S[S98]99]")
 def test_no_unknown_source_survives(text):
     cleaned, unknown = remove_unknown_citations(text, KNOWN)
     assert set(cited_ids(cleaned)) <= KNOWN
