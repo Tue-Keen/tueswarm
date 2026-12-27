@@ -49,7 +49,8 @@ with mistakes put in on purpose, 24 statements in all. Each took 7 to 9 minutes.
 
 All 3 invented links were found, and so were both links to a page about something else. One of the answers was used to
 improve the check, so its 8 statements are not a fair test. The false statement that was partly confirmed ("humans use only
-10 percent of their brains") led to a fix after these runs. This is a small trial, not a measure of accuracy.
+10 percent of their brains") led to a fix. Checked again after it, that answer gave "no support found" for this statement,
+and one true statement went from confirmed to partly confirmed. This is a small trial, not a measure of accuracy.
 
 ## How it works
 
