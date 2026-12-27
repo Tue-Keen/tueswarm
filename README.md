@@ -47,9 +47,11 @@ but code then looks for a passage that says so, and the corrected statement has 
 Sources that disagree give no correction. For health, law and money, two independent sources must agree. Often there is
 none, for example for a myth, where no single word is wrong.
 
-With Qwen3 30B, on the statements below, 21 of 35 contradicted statements got a correction. All 21 are true, but two miss
-the point: "Alexander Graham Bell invented the light bulb" became "invented the telephone", and "the first American in
-space" became "the first Soviet in space". So read the quote before you use one.
+Measured with Qwen3 30B on the statements below: 21 of 35 contradicted statements got a correction. After improvements,
+four of the eleven answers were checked again, chosen because most was missing there: 13 of 14 got one, where it was 3 of
+12 before. None was false. But two of the first 21 miss the point: "Alexander Graham Bell invented the light bulb" became
+"invented the telephone", and "the first American in space" became "the first Soviet in space".
+So read the quote before you use one.
 
 **Measured on 27 December 2026** in LM Studio on a home PC, on 88 statements with known answers, written by an AI. One run
 for each model, 5 to 17 minutes for each answer of 8 statements.
