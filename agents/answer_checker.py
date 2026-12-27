@@ -111,6 +111,15 @@ def reading_task(parts: list[AnswerSentence], question: str, most: int) -> str:
     )
 
 
+# "For more information, see NASA" and "Source: Mayo Clinic" say nothing that a source could confirm.
+_POINTER = re.compile(
+    r"^\W*(?:sources?|references?|further reading|see also)\s*:|\bplease note\b|\byou can (?:refer|turn) to\b"
+    r"|\bfor (?:the )?(?:more|most|further|additional)\b.{0,60}\b(?:information|details?|reading|guidance)\b"
+    r"|\bsearching (?:for )?[\"'\u2018\u201c].{1,80}\bwill (?:provide|give|show|find)\b",
+    re.IGNORECASE,
+)
+
+
 def claims_from(
     output: AnswerClaims, parts: list[AnswerSentence], most: int
 ) -> tuple[list[tuple[Claim, int, str]], int]:
@@ -126,7 +135,11 @@ def claims_from(
         # The names that replace "it" come from elsewhere in the answer, but most words must be there.
         if not wanted or 2 * len(wanted & set(terms(said))) < len(wanted) or not numbers_shown(item.text, said):
             continue
-        if _reversed(item.text, said) or any(wanted == set(terms(c.text)) for c, _, _ in kept):
+        if (
+            _POINTER.search(item.text)
+            or _reversed(item.text, said)
+            or any(wanted == set(terms(c.text)) for c, _, _ in kept)
+        ):
             continue
         text = _named(" ".join(item.text.split()), item.subject.strip(), everything)
         claim = Claim(text=text, category=item.category, importance=item.importance, found_by=READER.name)
@@ -232,10 +245,47 @@ def dates(claim: str) -> set[str]:
     return years if years and not amounts_in(re.sub("|".join(years), "", claim)) else set()
 
 
+_PLANNED = re.compile(
+    r"\b(?:targeted|targeting|planned|scheduled|slated|expected|due|set|aims?|plans|hopes?) (?:to|for|on)\b"
+    r"|\b(?:target|planned|scheduled|expected) (?:\w+ )?date\b|\bas the (?:\w+ )?date (?:for|of)\b|\bahead of\b"
+    r"|\bsets? \w+ \d+ (?:launch|opening|release)\b|\bwill (?!not\b)[a-z]+",
+    re.IGNORECASE,
+)
+
+
+def only_planned(claim: str, passage: str) -> bool:
+    """Whether a passage only announced for a year what the claim says happened then. Plans change."""
+    years = _years(claim)
+    if not years or _PLANNED.search(claim):
+        return False
+    dated = [s for s in sentences(passage) if years & _years(s)]
+    return bool(dated) and all(_PLANNED.search(s) for s in dated)
+
+
+_SUPERLATIVE = re.compile(
+    r"\bthe (?:\w+ )?(?:most|least) [a-z]+|\b(?:the|its|world's|earth's) (?:\w+[ -])?(?:large|bigg|high|tall|long|old|fast|small"
+    r"|hott|cold|deep|heavi|strong|rich|young|short|low|busi|deadli|great|bright|clos|near)est\b"
+    r"|\bthe (?:only|best|worst|leading|main)\b",
+    re.IGNORECASE,
+)
+_ALSO_SUPERLATIVE = re.compile(
+    r"\b(?:most|least|\w{2,}est|only|best|worst|leading|main|primary|top|record|first|unmatched|ever|"
+    r"(?:no|any|every) other)\b",
+    re.IGNORECASE,
+)
+
+
+def degree_shown(claim: str, passage: str) -> bool:
+    """A passage that says "a cause" does not show "the most common cause"."""
+    return not _SUPERLATIVE.search(claim) or _ALSO_SUPERLATIVE.search(passage) is not None
+
+
 def cautious(answer: str, pair: Pair) -> Shows:
     """The judge's answer for a pair, made milder where the words themselves do not carry it."""
     claim, _, passage = pair
     if answer == Shows.ALL and not (numbers_shown(claim.text, passage) and outcome_shown(claim.text, passage)):
+        return Shows.PART
+    if answer == Shows.ALL and (only_planned(claim.text, passage) or not degree_shown(claim.text, passage)):
         return Shows.PART
     if answer == Shows.ALL and (dates(claim.text) - _years(passage) or wrong_unit(claim.text, passage)):
         return Shows.PART
