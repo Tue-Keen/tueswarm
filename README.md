@@ -3,9 +3,14 @@
 **Check what an AI told you.** Paste an answer from ChatGPT, Gemini, Claude or any other AI. tueswarm opens its links, looks
 for other sources, marks which statements hold up, and says what is right where they do not. It runs on your own computer.
 
-![A checked answer: wrong words are struck out, with the right ones beside them](docs/images/second-opinion.png)
+![A pasted answer about the Titanic comes back with 1915 struck out for 1912, and 12,500 metres for 3,800 metres](docs/images/demo.gif)
 
-*An example, to show the page. [Measured results](#second-opinion-check-an-answer-from-any-ai) are below.*
+*A real check on a home PC, which took 6.5 minutes. The two mistakes were put into the answer to show what happens.
+[Measured results](#second-opinion-check-an-answer-from-any-ai) are below.*
+
+**On Windows:** [download tueswarm](https://github.com/Tue-Keen/tueswarm/releases/latest), extract it, and double-click
+`START HERE`. You need Python 3.13 and a model, for example a free one in [LM Studio](https://lmstudio.ai/). The guide in
+the download says how.
 
 It can also [research a question](#research-a-question) with a team of eight AI agents, and write a cited report.
 
@@ -137,7 +142,8 @@ Report findings are labelled verified fact, interpretation, uncertain or unsuppo
 
 ## Install
 
-You need Python 3.11, 3.12 or 3.13 (3.15 does not work yet), access to a model, and at least one search source.
+On Windows, the [download](https://github.com/Tue-Keen/tueswarm/releases/latest) is the easiest way. For everything
+else, you need Python 3.11, 3.12 or 3.13 (3.15 does not work yet), access to a model, and at least one search source.
 
 ```bash
 git clone https://github.com/Tue-Keen/tueswarm.git
