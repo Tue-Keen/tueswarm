@@ -171,7 +171,8 @@ def _reversed(claim: str, said: str) -> bool:
 # Small models call many of these "scientific", but somebody may act on them.
 _BODY = re.compile(
     r"\d ?(?:mg|mcg|milligrams?|micrograms?)\b|\b(?:pregnan\w+|breastfe\w+|dos(?:e|es|age)|medicines?|medications?"
-    r"|vaccin\w+|symptoms?|side effects?|blood (?:pressure|sugar)|diabet\w+|cancers?|vitamins?|insomnia|sleep)\b",
+    r"|vaccin\w+|symptoms?|side effects?|blood (?:pressure|sugar)|diabet\w+|cancers?|vitamins?|insomnia|sleep"
+    r"|caffeine|nicotine|your body)\b",
     re.IGNORECASE,
 )
 
@@ -484,6 +485,11 @@ def explain(claim: Claim, full: bool, registry: SourceRegistry, close: Sequence[
                 "medical source, a large newspaper or an encyclopedia. Look for one before you rely on it."
             )
         return f"Several sources say this {cited(supports)}, but too few of the pages could be read in full."
+    if against:
+        return (
+            f"{cited(against)} says something else, but no official, scientific or medical source, large newspaper or "
+            "encyclopedia does here. That is not enough to call the statement wrong."
+        )
     if close:
         ids = ", ".join(dict.fromkeys(close))
         return f"No source says all of this. The closest says only part of it, or something like it [{ids}]."

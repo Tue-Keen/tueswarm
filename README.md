@@ -58,7 +58,8 @@ for each model, 5 to 17 minutes for each answer of 8 statements.
 
 A real ChatGPT answer about caffeine showed another weak point: advice for pregnant women was confirmed by a coffee blog
 and a calculator site. Statements about health, law and money now also need an official, scientific or medical source, a
-large newspaper or an encyclopedia. This came after the table above, which was not measured again.
+large newspaper or an encyclopedia, and so does calling them wrong. This came after the table above, which was not
+measured again.
 
 Another real answer gave the Brooklyn Bridge a length of 5,989 feet. That was called wrong, because two pages say 6,016
 feet, although a third page that had been read says 5,989 feet. If a source gives the number that others contradict, the

@@ -37,7 +37,7 @@ _REFERENCE = re.compile(r"(^|\.)(wikipedia\.org|britannica\.com)$")
 # Hospitals and associations of doctors, whose pages for patients are checked by them
 _MEDICAL = re.compile(
     r"(^|\.)(mayoclinic\.org|clevelandclinic\.org|hopkinsmedicine\.org|msdmanuals\.com|merckmanuals\.com|acog\.org|"
-    r"aap\.org|healthychildren\.org|heart\.org|cancer\.org|diabetes\.org|sleepeducation\.org|aasm\.org)$"
+    r"aap\.org|healthychildren\.org|heart\.org|cancer\.org|diabetes\.org|sleepeducation\.org|aasm\.org|sleepfoundation\.org)$"
 )
 _USER_CONTENT = re.compile(
     r"(^|\.)(medium\.com|substack\.com|reddit\.com|quora\.com|blogspot\.com|wordpress\.com|"
