@@ -110,6 +110,7 @@ def test_advice_needs_a_source_of_a_known_kind(sites, category, enough):
         ("Up to 400 mg of caffeine per day is considered safe", "health"),
         ("The telescope was launched in 2021", "scientific"),
         ("The magma reached 1,200 degrees", "scientific"),
+        ("Caffeine is absorbed within 15 to 30 minutes", "health"),
     ],
 )
 def test_a_statement_about_the_body_counts_as_health(text, category):
@@ -125,3 +126,19 @@ def test_a_whole_check_says_when_no_source_is_known(service, model, monkeypatch,
     [claim] = check(service)[1].claims
     assert claim.status == status, claim.explanation
     assert ("none is known" in claim.explanation) != known
+
+
+@pytest.mark.parametrize(
+    ("known", "category", "status"),
+    [(True, "health", "CONTRADICTED"), (False, "health", "UNVERIFIED"), (False, "general", "CONTRADICTED")],
+)
+def test_calling_advice_wrong_needs_a_known_source_too(service, model, monkeypatch, known, category, status):  # noqa: F811
+    """ "8 to 9 hours before bedtime" was called wrong because a calculator site says 6."""
+    model.replies["Answer Reading Agent"] = lambda prompt, call: {"claims": [{**CLAIMS[1], "category": category}]}
+    monkeypatch.setattr("agents.answer_checker.is_known", lambda source: known)
+    result = check(service)[1]
+    [claim] = result.claims
+    assert claim.status == status, claim.explanation
+    if status == "UNVERIFIED":
+        assert "not enough to call the statement wrong" in claim.explanation and not result.opinion.corrections
+        assert [e.stance for e in claim.evidence] == ["contradicts"]

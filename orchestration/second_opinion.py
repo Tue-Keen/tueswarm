@@ -291,6 +291,9 @@ class SecondOpinionWorkflow:
         supports = [e.source_id for e in claim.located_evidence("supports")]
         if claim.status == S.VERIFIED and not answer_checker.well_sourced(claim, supports, self.registry):
             claim.status = S.PARTIALLY_VERIFIED
+        against = [e.source_id for e in claim.located_evidence("contradicts")]
+        if claim.status == S.CONTRADICTED and not answer_checker.well_sourced(claim, against, self.registry):
+            claim.status = S.UNVERIFIED
         close = [source for (_, source, _), shows in judged if shows == Shows.PART]
         claim.explanation = answer_checker.explain(claim, full, self.registry, close)
 
