@@ -1,5 +1,6 @@
 """The Windows launcher: it must ask for settings once and then get as far as the dashboard."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -62,3 +63,15 @@ def test_web_search_setup(tmp_path, key):
         assert key.encode() not in done.stdout
     else:
         assert settings == TEMPLATE.read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="runs the real batch file")
+def test_without_a_fitting_python_it_says_which_one_to_get(tmp_path):
+    shutil.copy(ROOT / "start.bat", tmp_path)
+    system = str(Path(os.environ["SYSTEMROOT"], "System32"))  # Neither Python nor its launcher is in there.
+    env = {"SYSTEMROOT": os.environ["SYSTEMROOT"], "PATH": system, "OPENAI_MODEL": "mine"}
+    done = subprocess.run(
+        ["cmd", "/c", "start.bat"], cwd=tmp_path, input=b"\r\n", capture_output=True, timeout=60, env=env
+    )
+    assert done.returncode == 1 and b"Python 3.13 was not found" in done.stdout, done.stdout
+    assert not (tmp_path / ".venv").exists()

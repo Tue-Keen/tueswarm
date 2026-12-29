@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tueswarm"
-version = "1.0.0"
+version = "0.1.0"
 description = "Multi-agent research and fact-checking platform built on the Swarms framework"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 license = "MIT"
 license-files = ["LICENSE"]
 dynamic = ["dependencies", "optional-dependencies"]
