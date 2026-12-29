@@ -44,7 +44,8 @@ which statements hold up.
 
 WHAT YOU NEED
 1. Windows 10 or 11.
-2. Python 3.11 or newer, from https://www.python.org/downloads/
+2. Python 3.13, from https://www.python.org/downloads/windows/
+   3.11 and 3.12 work too. The newest, 3.15, does not yet, but can stay installed beside it.
 3. An AI model. Either is fine:
    - LM Studio, free, from https://lmstudio.ai/. Download the model google/gemma-4-e4b in it, load it
      with a context length of 24576, and turn on the server in the Developer tab.

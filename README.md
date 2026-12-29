@@ -136,7 +136,7 @@ Report findings are labelled verified fact, interpretation, uncertain or unsuppo
 
 ## Install
 
-You need Python 3.11 or newer, access to a model, and at least one search source.
+You need Python 3.11, 3.12 or 3.13 (3.15 does not work yet), access to a model, and at least one search source.
 
 ```bash
 git clone https://github.com/Tue-Keen/tueswarm.git

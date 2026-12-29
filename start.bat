@@ -25,23 +25,33 @@ pause
 exit /b 0
 
 :configured
+rem A package that is needed does not install on Python 3.15 yet, and 3.14 was not tested.
+set "FITS=import sys; sys.exit(not (3, 11) <= sys.version_info[:2] <= (3, 13))"
 set "PY=.venv\Scripts\python.exe"
 if not exist %PY% goto :create
-%PY% -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>nul && goto :packages
-echo The Python environment here is too old or broken. Creating it again...
+%PY% -c "%FITS%" 2>nul && goto :packages
+echo The Python environment here does not fit or is broken. Creating it again...
 
 :create
 echo Creating a Python environment...
-py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>nul && (
-    py -3 -m venv --clear .venv || goto :failed
-    goto :packages
+for %%v in (3.13 3.12 3.11) do (
+    py -%%v -c "%FITS%" >nul 2>nul && (
+        py -%%v -m venv --clear .venv || goto :failed
+        goto :packages
+    )
 )
-python -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>nul && (
+python -c "%FITS%" 2>nul && (
     python -m venv --clear .venv || goto :failed
     goto :packages
 )
-echo Python 3.11 or newer was not found. Install it from https://www.python.org/downloads/
-goto :failed
+echo.
+echo Python 3.13 was not found. The newest version, 3.15, does not work with tueswarm yet.
+echo You can keep yours and install 3.13 beside it:
+echo   1. Open https://www.python.org/downloads/windows/
+echo   2. Under Python 3.13, choose the newest one with a "Windows installer (64-bit)", and install it.
+echo   3. Start this file again.
+pause
+exit /b 1
 
 :packages
 fc /b requirements.txt .venv\installed.txt >nul 2>nul && goto :run
@@ -59,6 +69,6 @@ exit /b 0
 
 :failed
 echo.
-echo Something went wrong. The messages above say what. You need Python 3.11 or newer.
+echo Something went wrong. The messages above say what.
 pause
 exit /b 1
