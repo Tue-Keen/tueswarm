@@ -48,6 +48,18 @@ jobs:
       - run: playwright install --with-deps chromium
       - run: pytest -m e2e
 
+  download:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install httpx
+      - run: python -m dev.make_download dist
+      - run: python -m tests.download_smoke (Get-Item dist/*.zip)
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -88,9 +100,9 @@ jobs:
   # The one check to require before merging: it passes only if everything above did.
   gate:
     if: always()
-    needs: [test, end-to-end, docker, dependencies]
+    needs: [test, end-to-end, download, docker, dependencies]
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RESULTS" = "success success success success"
+      - run: test "$RESULTS" = "success success success success success"
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

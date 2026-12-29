@@ -52,7 +52,8 @@ copy /y requirements.txt .venv\installed.txt >nul
 :run
 echo.
 echo Opening http://localhost:8501 - keep this window open while you use the dashboard.
-start "" /min cmd /c "timeout /t 8 /nobreak >nul & start http://localhost:8501"
+rem Opens the browser as soon as the page answers. The first start can take a while.
+start "" /min powershell -NoProfile -Command "for ($i = 0; $i -lt 180; $i++) { try { (New-Object Net.Sockets.TcpClient).Connect('localhost', 8501); Start-Process 'http://localhost:8501'; break } catch { Start-Sleep 1 } }"
 %PY% -m streamlit run app\main.py --server.headless true || goto :failed
 exit /b 0
 

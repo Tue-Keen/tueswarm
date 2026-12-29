@@ -34,7 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(
         title="tueswarm",
-        version="1.0.0",
+        version="0.1.0",
         description="Multi-agent research and fact-checking, orchestrated with Swarms.",
         lifespan=lifespan,
     )
